@@ -566,3 +566,5 @@ nav .ns{display:none}
   .fab span{transition:max-width .22s var(--ease),opacity .15s var(--ease)}
 }
 @media (max-width:374px){.hero .chip{font-size:.8rem;padding:6px 10px;min-height:34px}.chip.ext svg{width:15px;height:15px}}
+
+.cbv small.s2{color:var(--ok);white-space:normal}

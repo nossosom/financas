@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 9;
+const VERSAO = 10;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -1200,7 +1200,7 @@ function barrasT(rows, tot, cls) {
   return '<div class="cb">' + rows.map((r, i) => {
     const w = Math.max(1.5, r.v / mx * 100).toFixed(1);
     const tag = r.a ? 'button' : 'div';
-    return '<' + tag + ' class="cbr' + (r.a ? ' tq' : '') + '" ' + (r.a || '') + ' style="--i:' + i + '"><span class="cbn">' + esc(r.n) + '</span><span class="cbt"><i class="' + (cls || '') + '" style="--w:' + w + '%"></i></span><span class="cbv">' + brl(r.v) + (r.s ? '<small>' + esc(r.s) + '</small>' : tot ? '<small>' + Math.round(r.v / tot * 100) + '%</small>' : '') + '</span></' + tag + '>';
+    return '<' + tag + ' class="cbr' + (r.a ? ' tq' : '') + '" ' + (r.a || '') + ' style="--i:' + i + '"><span class="cbn">' + esc(r.n) + '</span><span class="cbt"><i class="' + (cls || '') + '" style="--w:' + w + '%"></i></span><span class="cbv">' + brl(r.v) + (r.s ? '<small>' + esc(r.s) + '</small>' + (r.s2 ? '<small class="s2">' + esc(r.s2) + '</small>' : '') : tot ? '<small>' + Math.round(r.v / tot * 100) + '%</small>' : '') + '</span></' + tag + '>';
   }).join('') + '</div>';
 }
 // conta de chegar: linhas com sinal e o resultado
@@ -1279,10 +1279,10 @@ const DET = {
     const pc = parcelasCartao(); if (!pc) return;
     const linha = i => '<div class="sl"><span class="tx"><span class="nm">' + esc(i.descricao) + (i.confirmar ? ' <span class="tag am">a confirmar</span>' : '') + '</span>' +
       (i.oque ? '<span class="sub mu">' + esc(i.oque) + '</span>' : '') +
-      '<span class="sub"><span>parcela ' + i.ja + ' de ' + i.total + ' · ' + (i.faltam ? 'faltam ' + i.faltam + ' · termina em ' + esc(i.fimNm) : 'última') + '</span><span>' + (i.custo_zero ? 'custo zero' : 'resta ' + brl(i.resta)) + '</span></span></span>' +
+      '<span class="sub">parcela ' + i.ja + ' de ' + i.total + ' · ' + (i.faltam ? 'faltam ' + i.faltam + ' · termina em ' + esc(i.fimNm) : 'última') + '</span><span class="sub"><b>' + (i.custo_zero ? 'custo zero' : 'resta ' + brl(i.resta)) + '</b></span></span>' +
       '<span class="v">' + brl(i.valor) + '</span></div>';
     folha(cab('Parcelas no cartão', esc(pc.cartao) + ' · ' + plural(pc.casa.length, 'compra', 'compras') + ' da casa', pc.resta) +
-      secF('Por fatura', 'só da casa') + barrasT(pc.meses.map(m => ({ n: m.nm, v: m.v, s: plural(m.n, 'compra', 'compras') + (m.vo ? ' · + ' + brl(m.vo) + ' de outras pessoas' : '') })), 0, 'am') +
+      secF('Por fatura', 'só da casa') + barrasT(pc.meses.map(m => ({ n: m.nm, v: m.v, s: plural(m.n, 'compra', 'compras'), s2: m.vo ? '+ ' + brl(m.vo) + ' ' + m.quemO : '' })), 0, 'am') +
       secF('Compras da casa', 'por mês') + '<div class="box">' + pc.casa.map(linha).join('') + '</div>' +
       pc.outros.map(o => secF('Quem paga é ' + o.quem, 'a receber ' + brl(o.resta)) + '<div class="box">' + o.itens.map(linha).join('') + '<p class="mu nota pad2">Passa no seu cartão, mas não é despesa da casa: ' + esc(o.quem) + ' te paga ' + brl(o.mes) + ' por mês até ' + esc(o.fim) + '.</p></div>').join('') +
       (pc.zero.length ? secF('Sem custo', '') + '<div class="box">' + pc.zero.map(linha).join('') + '</div>' : '') +
@@ -1319,7 +1319,7 @@ function parcelasCartao() {
   for (let k = 1; k <= 24; k++) {
     const m = somaMes(base, k), ds = casa.filter(i => m <= i.fim), dos = fora.filter(i => m <= i.fim);
     if (!ds.length && !dos.length) break;
-    meses.push({ m, nm: nmM(m), v: r2(soma(ds, i => i.valor)), n: ds.length, vo: r2(soma(dos, i => i.valor)) });
+    meses.push({ m, nm: nmM(m), v: r2(soma(ds, i => i.valor)), n: ds.length, vo: r2(soma(dos, i => i.valor)), quemO: [...new Set(dos.map(i => i.quem))].join(' e ') });
   }
   const fimCasa = casa.map(i => i.fim).sort().pop();
   return { ...p, casa, zero, outros, meses, ultimo: fimCasa ? nmF(fimCasa) : '', resta: r2(soma(casa, i => i.resta)) };
