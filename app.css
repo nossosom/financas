@@ -565,3 +565,4 @@ nav .ns{display:none}
   .fab{transition:width .22s var(--ease),padding .22s var(--ease),gap .22s var(--ease),transform .12s var(--ease)}
   .fab span{transition:max-width .22s var(--ease),opacity .15s var(--ease)}
 }
+@media (max-width:374px){.hero .chip{font-size:.8rem;padding:6px 10px;min-height:34px}.chip.ext svg{width:15px;height:15px}}
