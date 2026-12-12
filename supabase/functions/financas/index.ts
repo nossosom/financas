@@ -87,7 +87,7 @@ async function estado(eu: any, mes: string) {
 }
 
 // relatórios (só o Artur): movimentos do mês e do anterior + dados fixos do antigo painel
-const REL_CHAVES = ["limites", "metas", "tcross", "inss", "mei", "mov_cobertura"];
+const REL_CHAVES = ["limites", "metas", "tcross", "inss", "mei", "mov_cobertura", "parcelas"];
 async function relatorio(mes: string) {
   const ini = somaMes(mes, -1) + "-01", fim = mes + "-" + String(ultimoDia(mes)).padStart(2, "0");
   const [m, r] = await Promise.all([

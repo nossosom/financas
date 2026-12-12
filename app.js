@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 7;
+const VERSAO = 9;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -842,6 +842,16 @@ function telaResumo() {
       return '<button class="meta mt" data-meta="' + i + '"><div class="lt"><b>' + esc(m.meta) + '</b><span class="num">' + brl(m.atual) + ' de ' + brl(m.alvo) + '</span></div><div class="ltk" role="img" aria-label="' + p + '%"><i style="width:' + p + '%"></i></div><p class="mu nota">' + esc([m.nota, m.prazo ? 'prazo: ' + m.prazo : ''].filter(Boolean).join(' · ')) + '</p></button>'; }).join('');
     h += '</div>';
   }
+  // compras parceladas no cartão
+  const pc = parcelasCartao();
+  if (pc) {
+    const prox = pc.meses[0];
+    h += '<div class="sec"><span>Parcelas no cartão</span><span class="ct">da casa faltam ' + brl(pc.resta) + '</span></div><div class="box pad">' +
+      '<p class="frase sm">' + (prox ? 'Na fatura de ' + esc(prox.nm) + ' vêm <b class="num">' + brl(prox.v) + '</b> de parcelas da casa, de ' + plural(prox.n, 'compra', 'compras') + '. A última cai na fatura de ' + esc(pc.ultimo) + '.' : 'Nenhuma parcela da casa para os próximos meses.') + '</p>' +
+      barrasT(pc.meses.map(m => ({ n: m.nm, v: m.v, s: plural(m.n, 'compra', 'compras'), a: 'data-det="parcelas"' })), 0, 'am') +
+      pc.outros.map(o => '<button class="sl rec" data-det="parcelas"><span class="tx"><span class="nm">' + esc(o.quem) + ' paga o ' + esc(o.nomes) + '</span><span class="sub mu">Passa no seu cartão, fora das contas da casa. ' + brl(o.mes) + ' por mês até ' + esc(o.fim) + '.</span></span><span class="v pos">' + brl(o.resta) + '</span>' + CHEV + '</button>').join('') +
+      '<button class="mais-l" data-det="parcelas">Ver o que é cada compra</button></div>';
+  }
   // contas fixas por pessoa, INSS e MEI
   const cs = S?.contas || [];
   const fa = soma(cs.filter(c => c.quem === 'Artur'), c => c.valor), ft = soma(cs.filter(c => c.quem === 'Thassia'), c => c.valor);
@@ -1265,6 +1275,19 @@ const DET = {
       (ca.length ? secF('No cartão', brl(soma(ca, l => l.valor))) + lista(ca, rowL, '') : ''));
   },
   conferir() { const cf = (S?.lanc || []).filter(l => !l.apagado && l.status === 'conferir'); folha(cab('Sem comprovante', 'Contas de meses passados que não sei se foram pagas. Toque para marcar.', soma(cf, l => l.valor)) + lista(cf, rowL, 'Nada para conferir.')); },
+  parcelas() {
+    const pc = parcelasCartao(); if (!pc) return;
+    const linha = i => '<div class="sl"><span class="tx"><span class="nm">' + esc(i.descricao) + (i.confirmar ? ' <span class="tag am">a confirmar</span>' : '') + '</span>' +
+      (i.oque ? '<span class="sub mu">' + esc(i.oque) + '</span>' : '') +
+      '<span class="sub"><span>parcela ' + i.ja + ' de ' + i.total + ' · ' + (i.faltam ? 'faltam ' + i.faltam + ' · termina em ' + esc(i.fimNm) : 'última') + '</span><span>' + (i.custo_zero ? 'custo zero' : 'resta ' + brl(i.resta)) + '</span></span></span>' +
+      '<span class="v">' + brl(i.valor) + '</span></div>';
+    folha(cab('Parcelas no cartão', esc(pc.cartao) + ' · ' + plural(pc.casa.length, 'compra', 'compras') + ' da casa', pc.resta) +
+      secF('Por fatura', 'só da casa') + barrasT(pc.meses.map(m => ({ n: m.nm, v: m.v, s: plural(m.n, 'compra', 'compras') + (m.vo ? ' · + ' + brl(m.vo) + ' de outras pessoas' : '') })), 0, 'am') +
+      secF('Compras da casa', 'por mês') + '<div class="box">' + pc.casa.map(linha).join('') + '</div>' +
+      pc.outros.map(o => secF('Quem paga é ' + o.quem, 'a receber ' + brl(o.resta)) + '<div class="box">' + o.itens.map(linha).join('') + '<p class="mu nota pad2">Passa no seu cartão, mas não é despesa da casa: ' + esc(o.quem) + ' te paga ' + brl(o.mes) + ' por mês até ' + esc(o.fim) + '.</p></div>').join('') +
+      (pc.zero.length ? secF('Sem custo', '') + '<div class="box">' + pc.zero.map(linha).join('') + '</div>' : '') +
+      (pc.nota ? '<p class="mu nota">' + esc(pc.nota) + '</p>' : ''));
+  },
   tcross() {
     const tc = REL?.rel?.tcross; if (!tc) return;
     const falta = tc.parcelas_total - tc.parcelas_pagas;
@@ -1272,6 +1295,35 @@ const DET = {
       eqConta([{ n: 'Parcelas que faltam', s: plural(falta, 'parcela', 'parcelas') + ' de ' + brl(tc.parcela), v: brl(falta * tc.parcela) }, { n: 'Desconto de juros', v: '− ' + brl(tc.desconto_quitacao), cls: 'pos' }], 'Quitar hoje' + (tc.simulado_em ? ' (simulação de ' + tc.simulado_em.slice(0, 5) + ')' : ''), tc.quitacao_hoje));
   },
 };
+// parcelas do cartão: guardadas pela fatura de referência; parcela de cada mês = atual + meses depois dela
+function parcelasCartao() {
+  const p = REL?.rel?.parcelas; if (!p || !Array.isArray(p.itens) || !p.itens.length) return null;
+  const base = mesDe(hoje()) > p.ref ? mesDe(hoje()) : p.ref;
+  const dif = (a, b) => (Number(a.slice(0, 4)) - Number(b.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(b.slice(5, 7));
+  const nmM = m => nomeMesCurto(m) + (m.slice(0, 4) !== base.slice(0, 4) ? '/' + m.slice(2, 4) : '');
+  const nmF = m => nomeMesCurto(m) + '/' + m.slice(2, 4);
+  const todos = p.itens.map(i => {
+    const ja = Math.min(i.total, i.atual + dif(base, p.ref)); // parcela da fatura do mês base
+    const fim = somaMes(p.ref, i.total - i.atual);
+    const faltam = Math.max(0, i.total - ja);
+    return { ...i, ja, fim, fimNm: nmF(fim), faltam, resta: i.custo_zero ? 0 : r2(faltam * i.valor) };
+  }).filter(i => i.faltam > 0);
+  const ord = a => a.sort((x, y) => y.resta - x.resta || y.valor - x.valor);
+  const casa = ord(todos.filter(i => !i.quem && !i.custo_zero)), zero = todos.filter(i => i.custo_zero);
+  const fora = todos.filter(i => i.quem && !i.custo_zero);
+  const outros = [...new Set(fora.map(i => i.quem))].map(q => {
+    const it = fora.filter(i => i.quem === q), fim = it.map(i => i.fim).sort().pop();
+    return { quem: q, itens: it, nomes: it.map(i => i.descricao).join(' e '), mes: r2(soma(it, i => i.valor)), resta: r2(soma(it, i => i.resta)), fim: nmF(fim) };
+  });
+  const meses = [];
+  for (let k = 1; k <= 24; k++) {
+    const m = somaMes(base, k), ds = casa.filter(i => m <= i.fim), dos = fora.filter(i => m <= i.fim);
+    if (!ds.length && !dos.length) break;
+    meses.push({ m, nm: nmM(m), v: r2(soma(ds, i => i.valor)), n: ds.length, vo: r2(soma(dos, i => i.valor)) });
+  }
+  const fimCasa = casa.map(i => i.fim).sort().pop();
+  return { ...p, casa, zero, outros, meses, ultimo: fimCasa ? nmF(fimCasa) : '', resta: r2(soma(casa, i => i.resta)) };
+}
 function faltaArturHoje() { const h = hoje(); return (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === mesDe(h) || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento)); }
 const movMes = () => (REL?.mov || []).filter(m => mesDe(m.data) === MES);
 
