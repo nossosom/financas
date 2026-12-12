@@ -301,7 +301,7 @@ const brlS = (v: any) => v === null || v === undefined ? "sem valor" : "R$ " + N
 async function avisosDoDia(forcar = false) {
   const h = hoje(), am = somaDias(h, 1);
   if (!forcar) {
-    const { data: ult } = await db.from("fin_meta").select("valor").eq("chave", "avisos_ult").maybeSingle();
+    const { data: ult } = await db.from("fin_meta").select("valor").eq("chave", "avisos_dia").maybeSingle();
     if (ult?.valor === h) return { ja: true };
   }
   await gerarMes(mesDe(h)); if (mesDe(am) !== mesDe(h)) await gerarMes(mesDe(am));
@@ -322,7 +322,8 @@ async function avisosDoDia(forcar = false) {
       : it.slice(0, 4).map((l: any) => l.nome + " " + brlS(l.valor) + (hj.length && amn.length ? (l.vencimento === h ? " (hoje)" : " (amanhã)") : "")).join(" · ") + (it.length > 4 ? " e mais " + (it.length - 4) : "");
     res.push({ p: p.nome, n: it.length, enviados: await avisar(p.id, { title, body, tag: "venc-" + h, url: "./?v=pagar" }) });
   }
-  await db.from("fin_meta").upsert({ chave: "avisos_ult", valor: h });
+  // só conta como feito quando havia celular inscrito (assim quem ligar os avisos de manhã ainda recebe no mesmo dia)
+  if (ids.length) await db.from("fin_meta").upsert({ chave: "avisos_dia", valor: h });
   return { ok: true, res };
 }
 
