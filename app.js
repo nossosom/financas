@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 6;
+const VERSAO = 7;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -169,6 +169,7 @@ function telaPagar() {
   const pagas = todos.filter(l => l.status === 'pago' && l.mes === MES).sort((a, b) => (b.pago_em || '').localeCompare(a.pago_em || ''));
   const falta = abertos.reduce((a, l) => a + Number(l.valor || 0), 0);
   const semValor = abertos.filter(l => l.valor === null || l.valor === undefined).length;
+  const noCartao = abertos.filter(ehCartao).reduce((a, l) => a + Number(l.valor || 0), 0);
   const pago = pagas.reduce((a, l) => a + Number(l.valor_pago ?? l.valor ?? 0), 0);
   const tot = falta + pago;
   const pct = tot ? Math.round(pago / tot * 100) : 0;
@@ -177,22 +178,24 @@ function telaPagar() {
   let hero = '<section class="hero" aria-label="Resumo de ' + esc(nomeMes(MES)) + '"><div class="hgrid">' +
     '<button class="hb" data-det="' + (abertos.length ? 'falta' : 'pagas') + '"><span class="rot">' + (futuro ? 'Previsto para ' + esc(nomeMes(MES)) : abertos.length ? 'Falta pagar' : 'Tudo pago') + CHEV + '</span>' +
     '<span class="big" data-n="' + (abertos.length ? falta : pago) + '">' + (abertos.length ? brl(falta) : brl(pago)) + '</span>' +
-    '<span class="lin">' + (abertos.length ? plural(abertos.length, 'conta', 'contas') + (semValor ? ' · ' + plural(semValor, 'sem valor', 'sem valor') : '') : 'Nenhuma conta em aberto neste mês.') + '</span></button>' +
+    '<span class="lin">' + (abertos.length ? plural(abertos.length, 'conta', 'contas') + (noCartao ? ' · ' + brl(noCartao) + ' no cartão' : '') + (semValor ? ' · ' + plural(semValor, 'sem valor', 'sem valor') : '') : 'Nenhuma conta em aberto neste mês.') + '</span></button>' +
     (tot && !futuro ? '<button class="ab" data-det="pagas" aria-label="' + pct + '% pago: ' + brl(pago) + ' de ' + brl(tot) + '. Ver as contas pagas">' + anel(pct, 'pago') + '</button>' : '') + '</div>' +
-    (atr.length || (tot && !futuro) ? '<div class="chips">' + (atr.length ? '<button class="chip rd" data-rola="g-atr"><b>' + plural(atr.length, 'atrasada', 'atrasadas') + '</b> · ' + brl(soma(atr, l => l.valor)) + '</button>' : '') + (hj.length ? '<button class="chip am" data-rola="g-hj"><b>' + plural(hj.length, 'vence hoje', 'vencem hoje') + '</b></button>' : '') + (tot && !futuro ? '<button class="chip" data-det="pagas"><b>' + brl(pago) + '</b> pagos de ' + brl(tot) + '</button>' : '') + '</div>' : '');
+    '';
   if (FILTRO === 'todas' && abertos.length) {
     const porQ = {}; abertos.forEach(l => porQ[l.quem] = (porQ[l.quem] || 0) + Number(l.valor || 0));
     const ks = Object.keys(porQ).sort((x, y) => (y === eu()?.quem) - (x === eu()?.quem));
     if (ks.length > 1) hero += '<div class="divq">' + ks.map(k => '<button data-rola="p-' + slug(k) + '"><small>' + esc(k) + '</small><b>' + brl(porQ[k]) + '</b></button>').join('') + '</div>';
   }
-  // quanto sobra depois das contas (só o que sai das contas do Artur neste mês; cartão fica para a fatura)
+  // uma linha só de atalhos: atrasadas, vence hoje, sobra no fim do mês e extrato
+  const ch = [];
+  if (atr.length) ch.push('<button class="chip rd" data-rola="g-atr"><b>' + plural(atr.length, 'atrasada', 'atrasadas') + '</b> · ' + brl(soma(atr, l => l.valor)) + '</button>');
+  if (hj.length) ch.push('<button class="chip am" data-rola="g-hj"><b>' + plural(hj.length, 'vence hoje', 'vencem hoje') + '</b></button>');
   if (S.saldos && atual) {
-    const disp = S.saldos.filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
-    const saiConta = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === MES || l.vencimento < h)).reduce((a, l) => a + Number(l.valor || 0), 0);
-    const sobra = disp - saiConta;
-    hero += dA('<button class="sobra" data-det="sobra"><span>Depois de pagar as contas do Artur, sobra</span><b class="') + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>';
+    const sobra = sobraFimMes();
+    ch.push('<button class="chip' + (sobra < 0 ? ' rd' : '') + '" data-det="sobra">Sobra no fim do mês <b>' + brl(sobra) + '</b></button>');
   }
-  if (atual && admin()) hero += botaoExtrato('Marca sozinho as contas que já saíram do banco');
+  if (atual && admin()) ch.push('<button class="chip ext" data-extrato="1" aria-label="Enviar extrato do banco">' + ICO_EXT + '<b>Extrato</b></button>');
+  if (ch.length) hero += '<div class="chips">' + ch.join('') + '</div>';
   hero += '</section>';
   const pizza = FILTRO === 'todas' ? pizzaPessoas(todos.filter(l => l.mes === MES && (l.status === 'aberto' || l.status === 'pago'))) : '';
   const podeSeg = abertos.some(l => admin() || minha(l));
@@ -239,7 +242,7 @@ function telaSaldo() {
   };
   return '<section class="hero"><button class="hb" data-det="sobra"><span class="rot">Nas contas para pagar o dia a dia' + CHEV + '</span><span class="big ' + (disp < 0 ? 'neg' : '') + '" data-n="' + disp + '">' + brl(disp) + '</span></button>' +
     dA('<div class="chips"><button class="chip" data-det="contasArtur">Contas do Artur em aberto: <b>') + brl(saiConta) + '</b></button></div>' +
-    '<button class="sobra" data-det="sobra"><span>Depois de pagar, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>' + botaoExtrato('Atualiza o saldo e marca as contas pagas') + '</section>' +
+    '<button class="sobra" data-det="sobra"><span>Sobra no fim do mês</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>' + botaoExtrato('Atualiza o saldo e marca as contas pagas') + '</section>' +
     '<div class="sec"><span>Contas correntes</span></div><div class="box">' + pag.map(linhaS).join('') + '</div>' +
     (res.length ? '<div class="sec"><span>Reserva</span><span class="ct">' + brl(res.reduce((a, s) => a + (saldoEstimado(s) || 0), 0)) + '</span></div><div class="box">' + res.map(linhaS).join('') + '</div>' : '') +
     '<p class="mu" style="font-size:.84rem;margin:14px 8px">O saldo parte do último extrato e desconta o que foi marcado como pago depois dele.' + ' Toque numa conta para ver a conta de como chegou no valor' + (admin() ? ' ou informar o saldo novo' : '') + '.</p>';
@@ -620,6 +623,8 @@ $('#mAnt').onclick = () => irMes(-1);
 $('#mProx').onclick = () => irMes(1);
 $('#mTit').onclick = () => { if (MES !== mesDe(hoje())) irMes(0); };
 $('#fab').onclick = () => editarLanc(null);
+// botão + Conta vira só o ícone enquanto desce a lista (não cobre o Paguei) e volta ao subir
+{ let yA = 0, pend = false; addEventListener('scroll', () => { if (pend) return; pend = true; requestAnimationFrame(() => { const y = scrollY, f = $('#fab'); if (y > yA + 6 && y > 80) f.classList.add('mini'); else if (y < yA - 6 || y <= 80) f.classList.remove('mini'); yA = y; pend = false; }); }, { passive: true }); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.v));
 
 // ---------- entrar ----------
@@ -643,6 +648,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._bip =
 // ---------- Resumo (informes e comparativos do antigo painel) e Pix à vista ----------
 let REL = null;           // { mes, mov, rel, ultimo_mov }
 let REL_CAT = 'Saída', REL_MOV = '', REL_TODOS = false, REL_CARREGANDO = false;
+let RES_ABA = ls.get('res_aba', 'geral');
 
 const r2 = v => Math.round(v * 100) / 100;
 const soma = (a, f) => a.reduce((t, x) => t + Number(f(x) || 0), 0);
@@ -664,6 +670,15 @@ async function carregarRel(forcar) {
   finally { REL_CARREGANDO = false; }
 }
 
+// sobra no fim do mês: saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda saem delas (o cartão vai na fatura)
+function dispHoje() { return (S?.saldos || []).filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0); }
+function sobraFimMes() { return dispHoje() - soma(faltaArturHoje(), l => l.valor); }
+// todas as contas do Artur em aberto (com as do cartão): é o "Falta pagar" do Pagar e do Resumo
+function faltaArturTudo() {
+  const h = hoje();
+  if (MES < mesDe(h)) return [];
+  return (S?.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && (l.mes === MES || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+}
 // contas do Artur ainda em aberto neste mês (e atrasadas), fora o que vai no cartão
 function faltaArtur() {
   const h = hoje();
@@ -742,6 +757,7 @@ function telaResumo() {
   const ent = soma(mov.filter(m => m.tipo === 'Entrada'), m => m.valor), sai = soma(mov.filter(m => m.tipo === 'Saída'), m => m.valor);
   const saldoMes = ent - sai;
   const falta = faltaArtur(), fTot = soma(falta, l => l.valor);
+  const faltaT = faltaArturTudo(), fTudo = soma(faltaT, l => l.valor), fCartao = fTudo - fTot;
   const fecha = saldoMes - fTot;
   const conf = (S?.lanc || []).filter(l => !l.apagado && l.status === 'conferir');
   const cob = REL.rel?.mov_cobertura?.[MES];
@@ -751,24 +767,21 @@ function telaResumo() {
   // frase com a resposta
   const nl = (v, a, cls) => '<button class="nl num ' + (cls || '') + '" ' + a + '>' + brl(v) + '</button>';
   if (mov.length) h += '<section class="hero rz"><p class="frase">Em ' + esc(nm) + ' entraram ' + nl(ent, 'data-tipo="Entrada"', 'pos') + ' e saíram ' + nl(sai, 'data-tipo="Saída"') + '. ' +
-    (MES < mesDe(hoje()) ? 'O mês fechou em ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.' : fTot ? 'Pagando o que ainda falta, o mês fecha em ' + nl(fecha, 'data-det="fecha"', fecha < 0 ? 'neg' : 'pos') + ', sem contar novos cachês.' : 'Sem contas em aberto, o mês está em ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.') + '</p>' +
+    (MES < mesDe(hoje()) ? 'O resultado do mês foi ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.' : fTot ? 'Pagando o que falta, o resultado do mês fica em ' + nl(fecha, 'data-det="fecha"', fecha < 0 ? 'neg' : 'pos') + ', sem contar novos cachês.' : 'Sem contas em aberto, o resultado do mês está em ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.') + '</p>' +
     '<p class="mu cob">Movimentos até ' + ddmm(ultData) + (cob ? ' · ' + esc(cob) : '') + '</p></section>';
   else h += '<section class="hero rz"><p class="frase">Ainda não há movimentos de ' + esc(nm) + ' no app.</p><p class="mu cob">Eles entram quando os extratos chegam, ou toque em <b>+ Movimento</b>.</p></section>';
-  // números-chave
+  // números-chave: os mesmos nomes do Pagar e do Saldo
+  const passou = MES < mesDe(hoje()), temSobra = !!(S?.saldos && MES === mesDe(hoje()));
   h += '<div class="kp">' +
-    '<button class="k hi" data-det="fecha"><span>' + (MES < mesDe(hoje()) ? 'Fechou o mês em' : 'Fecha o mês em') + '</span><b class="' + (fecha < 0 ? 'neg' : '') + '" data-n="' + fecha + '">' + brl(fecha) + '</b><small>Saldo do mês menos o que falta · toque para ver a conta</small></button>' +
-    '<button class="k" data-det="fecha"><span>Saldo do mês até agora</span><b class="' + (saldoMes < 0 ? 'neg' : '') + '">' + brl(saldoMes) + '</b><small>Entradas menos saídas</small></button>' +
-    '<button class="k" data-det="faltaArtur"><span>Falta pagar</span><b class="am">' + brl(fTot) + '</b><small>' + plural(falta.length, dA('conta do Artur'), dA('contas do Artur')) + ', fora o cartão</small></button>' +
+    '<button class="k hi" data-det="fecha"><span>Resultado do mês</span><b class="' + (fecha < 0 ? 'neg' : '') + '" data-n="' + fecha + '">' + brl(fecha) + '</b><small>' + (passou ? 'Entrou menos saiu' : 'Entrou menos saiu, já contando o que falta pagar') + '</small></button>' +
+    (passou ? '<button class="k" data-tipo="Entrada"><span>Entrou</span><b class="pos">' + brl(ent) + '</b></button><button class="k" data-tipo="Saída"><span>Saiu</span><b>' + brl(sai) + '</b></button>'
+      : '<button class="k" data-det="faltaArtur"><span>Falta pagar</span><b class="am">' + brl(fTudo) + '</b><small>' + plural(faltaT.length, 'conta', 'contas') + (fCartao ? ', ' + brl(fCartao) + ' no cartão' : '') + '</small></button>' +
+        (temSobra ? (() => { const fim = dispHoje() - fTot; return '<button class="k" data-det="sobra"><span>Sobra no fim do mês</span><b class="' + (fim < 0 ? 'neg' : '') + '">' + brl(fim) + '</b><small>Saldo de hoje menos o que falta</small></button>'; })() : '')) +
     '<button class="k" data-det="conferir"><span>Sem comprovante</span><b>' + brl(soma(conf, l => l.valor)) + '</b><small>' + (conf.length ? 'Conferir ' + plural(conf.length, 'conta', 'contas') : 'Nada para conferir') + '</small></button>' +
     '</div>';
-  // dinheiro de verdade no fim do mês (saldos das contas menos o que ainda vai sair)
-  if (S?.saldos && MES === mesDe(hoje())) {
-    const disp = S.saldos.filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
-    const fim = disp - fTot;
-    h += '<button class="sobra rz31" data-det="sobra"><span>Dinheiro nas contas no dia ' + new Date(Date.UTC(+MES.slice(0, 4), +MES.slice(5, 7), 0)).getUTCDate() + ', depois de pagar tudo</span><b class="' + (fim < 0 ? 'neg' : '') + '">' + brl(fim) + '</b><small>' + brl(disp) + ' hoje nas contas menos ' + brl(fTot) + ' que falta</small></button>';
-  }
   // fluxo
   if (mov.length) h += '<div class="sec"><span>Como o mês deve fechar</span><span class="ct">arraste no gráfico</span></div><div class="box pad">' + graficoFluxo(mov, falta) + '</div>';
+  const c1 = h.length;
   // por categoria
   const tipoMov = mov.filter(m => m.tipo === REL_CAT);
   const totT = soma(tipoMov, m => m.valor);
@@ -799,6 +812,7 @@ function telaResumo() {
       '<div class="leg"><span><i class="sq a"></i>' + esc(nomeMesCurto(prev)) + '</span><span><i class="sq"></i>' + esc(nm) + '</span></div>' +
       (aCob ? '<p class="mu nota">' + esc(nomeMesCurto(prev)[0].toUpperCase() + nomeMesCurto(prev).slice(1)) + ': ' + esc(aCob) + '.</p>' : '') + '</div>';
   }
+  const c2 = h.length;
   // por banco
   if (mov.length) {
     const bs = Object.entries(mov.reduce((a, m) => { const b = bancoDe(m.meio); a[b] = a[b] || { e: 0, s: 0 }; a[b][m.tipo === 'Entrada' ? 'e' : 's'] += Number(m.valor); return a; }, {})).sort((x, y) => y[1].e - x[1].e);
@@ -813,6 +827,7 @@ function telaResumo() {
     '<div class="box">' + (mostra.length ? mostra.map(m => '<button class="mv" data-mov="' + m.id + '"><span class="md">' + ddmm(m.data) + '</span><span class="tx"><span class="nm">' + esc(m.descricao) + '</span><span class="sub"><span class="tag">' + esc(m.categoria || 'Outros') + '</span><span>' + esc(m.meio || '') + '</span></span></span><span class="v ' + (m.tipo === 'Entrada' ? 'pos' : '') + '">' + (m.tipo === 'Entrada' ? '+ ' : '− ') + brl(m.valor) + '</span></button>').join('') : '<div class="vazio">Nenhum movimento.</div>') +
     (lista.length > mostra.length ? '<button class="mais-l" id="movTodos">Ver todos os ' + lista.length + '</button>' : '') + '</div>' +
     '<div class="row2 rzb"><button class="btn sec2" id="novoMov"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Movimento</button><button class="btn sec2" data-extrato="1">' + ICO_EXT + 'Extrato</button></div>';
+  const c3 = h.length;
   // metas
   const tc = REL.rel?.tcross, metas = REL.rel?.metas || [];
   if (tc || metas.length) {
@@ -838,10 +853,14 @@ function telaResumo() {
     if (mei) h += '<div class="sec"><span>Dívidas do MEI (Nosso Som)</span><span class="ct">' + brl(soma(mei.itens, i => i.valor)) + '</span></div><div class="box">' + mei.itens.map(i => '<div class="sl"><span class="tx"><span class="nm">' + esc(i.item) + '</span><span class="sub"><span class="tag">' + esc(i.situacao) + '</span></span></span><span class="v">' + brl(i.valor) + '</span></div>').join('') + '<p class="mu nota pad2">' + esc(mei.nota || '') + '</p></div>';
     h += '</details>';
   }
-  return h;
+  // três abas para a tela não ficar comprida
+  const abas = [['geral', 'Visão geral'], ['gastos', 'Gastos'], ['mov', 'Movimentos']];
+  const corpo = RES_ABA === 'gastos' ? h.slice(c1, c2) : RES_ABA === 'mov' ? h.slice(c2, c3) : h.slice(0, c1) + h.slice(c3);
+  return '<div class="seg abas" role="tablist" aria-label="Partes do resumo">' + abas.map(([k, t]) => '<button role="tab" data-ra="' + k + '" class="' + (RES_ABA === k ? 'on' : '') + '" aria-selected="' + (RES_ABA === k) + '">' + t + '</button>').join('') + '</div>' + corpo;
 }
 
 function ligarResumo(m) {
+  m.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { if (RES_ABA === b.dataset.ra) return; RES_ABA = b.dataset.ra; ls.set('res_aba', RES_ABA); vib(6); trocar(render); scrollTo(0, 0); });
   m.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { REL_CAT = b.dataset.rc; trocar(render); });
   m.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { REL_MOV = b.dataset.rm; REL_TODOS = false; trocar(render); });
   m.querySelectorAll('[data-mov]').forEach(b => b.onclick = () => editarMov(REL.mov.find(x => x.id === b.dataset.mov)));
@@ -1208,12 +1227,10 @@ const DET = {
     folha(x);
   },
   sobra() {
-    const h = hoje(), pag = (S.saldos || []).filter(s => s.pagavel && s.saldo !== null);
-    const disp = pag.reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
-    const fa = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === mesDe(h) || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
-    const sai = soma(fa, l => l.valor);
-    let x = cab('Quanto sobra', dA('Saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda vão sair delas neste mês. O cartão fica para a fatura.'), disp - sai, disp - sai < 0 ? 'neg' : '');
-    x += eqConta([...pag.map(s => ({ n: s.conta, s: 'extrato de ' + ddmm(s.data), v: brl(saldoEstimado(s)), cls: saldoEstimado(s) < 0 ? 'neg' : '', a: 'data-sald="' + esc(s.conta) + '"' })), { n: dA('Contas do Artur em aberto'), s: plural(fa.length, 'conta', 'contas'), v: '− ' + brl(sai), a: 'data-det="contasArtur"' }], 'Sobra', disp - sai);
+    const pag = (S.saldos || []).filter(s => s.pagavel && s.saldo !== null);
+    const disp = dispHoje(), fa = faltaArturHoje(), sai = soma(fa, l => l.valor);
+    let x = cab('Sobra no fim do mês', dA('Saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda vão sair delas neste mês. As do cartão entram na fatura.'), disp - sai, disp - sai < 0 ? 'neg' : '');
+    x += eqConta([...pag.map(s => ({ n: s.conta, s: 'extrato de ' + ddmm(s.data), v: brl(saldoEstimado(s)), cls: saldoEstimado(s) < 0 ? 'neg' : '', a: 'data-sald="' + esc(s.conta) + '"' })), { n: 'Falta pagar das contas', s: plural(fa.length, 'conta', 'contas') + ', fora o cartão', v: '− ' + brl(sai), a: 'data-det="contasArtur"' }], 'Sobra no fim do mês', disp - sai);
     if (admin()) x += botaoExtrato('Atualiza o saldo e marca as contas pagas');
     folha(x);
   },
@@ -1236,12 +1253,17 @@ const DET = {
   fecha() {
     const mov = movMes(), ent = soma(mov.filter(m => m.tipo === 'Entrada'), m => m.valor), sai = soma(mov.filter(m => m.tipo === 'Saída'), m => m.valor);
     const fa = faltaArtur(), ft = soma(fa, l => l.valor), passou = MES < mesDe(hoje());
-    folha(cab(passou ? 'Como o mês fechou' : 'Como o mês deve fechar', passou ? '' : 'Sem contar cachês que ainda vão entrar.') +
+    folha(cab('Resultado do mês', passou ? 'Entrou menos saiu.' : 'Entrou menos saiu, já contando o que falta pagar. Sem contar cachês que ainda vão entrar.') +
       eqConta([{ n: 'Entradas', s: plural(mov.filter(m => m.tipo === 'Entrada').length, 'lançamento', 'lançamentos'), v: '+ ' + brl(ent), cls: 'pos', a: 'data-tipo="Entrada"' },
         { n: 'Saídas', s: plural(mov.filter(m => m.tipo === 'Saída').length, 'lançamento', 'lançamentos'), v: '− ' + brl(sai), a: 'data-tipo="Saída"' },
-        ...(passou ? [] : [{ n: dA('Contas do Artur que faltam'), s: plural(fa.length, 'conta', 'contas') + ', fora o cartão', v: '− ' + brl(ft), a: 'data-det="faltaArtur"' }])], passou ? 'Fechou em' : 'Fecha em', ent - sai - (passou ? 0 : ft)));
+        ...(passou ? [] : [{ n: 'Falta pagar', s: plural(fa.length, 'conta', 'contas') + ', fora o cartão (entra na fatura)', v: '− ' + brl(ft), a: 'data-det="faltaArtur"' }])], 'Resultado do mês', ent - sai - (passou ? 0 : ft)));
   },
-  faltaArtur() { const fa = faltaArtur(); folha(cab('Falta pagar', dA('Contas do Artur em aberto, fora o cartão.'), soma(fa, l => l.valor)) + lista(fa, rowL, 'Nada em aberto.')); },
+  faltaArtur() {
+    const fa = faltaArturTudo(), sa = fa.filter(l => !ehCartao(l)), ca = fa.filter(ehCartao);
+    folha(cab('Falta pagar', dA('Contas do Artur em aberto neste mês.') + (ca.length ? ' As do cartão entram na fatura.' : ''), soma(fa, l => l.valor)) +
+      (ca.length ? secF('Saem das contas', brl(soma(sa, l => l.valor))) : '') + lista(sa, rowL, 'Nada em aberto.') +
+      (ca.length ? secF('No cartão', brl(soma(ca, l => l.valor))) + lista(ca, rowL, '') : ''));
+  },
   conferir() { const cf = (S?.lanc || []).filter(l => !l.apagado && l.status === 'conferir'); folha(cab('Sem comprovante', 'Contas de meses passados que não sei se foram pagas. Toque para marcar.', soma(cf, l => l.valor)) + lista(cf, rowL, 'Nada para conferir.')); },
   tcross() {
     const tc = REL?.rel?.tcross; if (!tc) return;

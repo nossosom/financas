@@ -551,3 +551,17 @@ nav .ns{display:none}
 /* comparação mês a mês: nome em cima, barras com a largura toda (valor sempre visível) */
 .cr{grid-template-columns:minmax(0,1fr);gap:4px}
 @media (max-width:360px){.cr{grid-template-columns:minmax(0,1fr)}}
+/* v11 · números unificados, topo do Pagar enxuto, Resumo em abas, botão + Conta que encolhe */
+.hero .chips{margin-top:12px}
+.chip.ext{display:inline-flex;align-items:center;gap:6px;color:var(--ac-tx);background:var(--acl)}
+.chip.ext b{color:var(--ac-tx)}
+.chip.ext svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg.abas{position:sticky;top:calc(env(safe-area-inset-top) + var(--hh) - 4px);z-index:5;margin:6px 0 10px;box-shadow:0 0 0 4px var(--bg)}
+.seg.abas button{font-size:.9rem;padding:0 4px}
+.fab span{display:inline-block;max-width:5em;overflow:hidden;white-space:nowrap}
+.fab.mini{gap:0;padding:0;width:52px;justify-content:center}
+.fab.mini span{max-width:0;opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .fab{transition:width .22s var(--ease),padding .22s var(--ease),gap .22s var(--ease),transform .12s var(--ease)}
+  .fab span{transition:max-width .22s var(--ease),opacity .15s var(--ease)}
+}
