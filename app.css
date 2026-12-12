@@ -548,3 +548,6 @@ nav .ns{display:none}
   .tb{font-size:.8rem}
 }
 @media (max-width:340px){.hero .big{font-size:1.8rem}}
+/* comparação mês a mês: nome em cima, barras com a largura toda (valor sempre visível) */
+.cr{grid-template-columns:minmax(0,1fr);gap:4px}
+@media (max-width:360px){.cr{grid-template-columns:minmax(0,1fr)}}
