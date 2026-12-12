@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finanças da Casa</title>
+<meta name="description" content="Contas da casa do Artur e da Thassia: o que falta pagar, Pix e saldo.">
+<meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1015" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css?v=1">
+</head><body>
+<div id="login" class="login hide">
+  <div class="lgbox">
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <h1>Finanças da Casa</h1>
+    <p class="mu">Entre com o mesmo código do app Mercado.</p>
+    <label class="f"><span>Seu código</span><input id="cod" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <button class="btn" id="entrar">Entrar</button>
+    <p id="lerr" class="err" role="alert"></p>
+  </div>
+</div>
+<div id="app" class="hide">
+  <header>
+    <div class="top">
+      <button class="ib" id="mAnt" aria-label="Mês anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="mes" id="mTit" aria-label="Voltar para o mês atual"></button>
+      <button class="ib" id="mProx" aria-label="Próximo mês"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="off hide" id="off" role="status"></div>
+  </header>
+  <main id="main" aria-live="polite"></main>
+  <button class="fab" id="fab" aria-label="Adicionar conta deste mês"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Conta</span></button>
+  <nav id="nav">
+    <button data-v="pagar" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg><span>Pagar</span></button>
+    <button data-v="saldo" id="nSaldo"><svg viewBox="0 0 24 24"><path d="M4 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8zM4 8l11-4 1 4"/><circle cx="16" cy="14" r="1.3"/></svg><span>Saldo</span></button>
+    <button data-v="fixas"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Contas fixas</span></button>
+    <button data-v="mais"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg><span>Mais</span></button>
+  </nav>
+</div>
+<div id="sheetBg" class="sbg"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js?v=1"></script>
+</body></html>
