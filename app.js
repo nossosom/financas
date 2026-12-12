@@ -1418,8 +1418,8 @@ function pizzaPessoas(ls_) {
   const nome = q => q === eu()?.quem ? 'Você' : q;
   const desc = d.map(x => nome(x.q) + ' ' + Math.round(x.tot / tot * 100) + '%').join(', ');
   return '<section class="pizza" aria-label="Contas de ' + esc(nomeMes(MES)) + ' por pessoa">' +
-    '<svg class="pzg" viewBox="0 0 88 88" role="img" aria-label="Contas do mês por pessoa: ' + esc(desc) + '">' + fat + '<text x="44" y="42" class="pzt">' + esc(brlK(tot)) + '</text><text x="44" y="55" class="pzs">no mês</text></svg>' +
-    '<div class="pzl">' + d.map(x => '<button class="pzr" data-rola="p-' + slug(x.q) + '"><span class="pzd pz' + (x.i % 3) + '" aria-hidden="true"></span><span class="tx"><span class="nm">' + esc(nome(x.q)) + ' <small>' + Math.round(x.tot / tot * 100) + '%</small></span><span class="sub mu">' + (x.pago >= x.tot - .005 ? 'tudo pago' : x.pago < .005 ? 'nada pago ainda' : 'pago ' + brl(x.pago)) + '</span></span><b class="num">' + brl(x.tot) + '</b>' + CHEV + '</button>').join('') + '</div></section>';
+    '<svg class="pzg" viewBox="0 0 88 88" role="img" aria-label="Contas do mês por pessoa: ' + esc(desc) + '">' + fat + '<text x="44" y="43" class="pzt">' + esc(brlK(tot).replace('R$ ', '')) + '</text><text x="44" y="55" class="pzs">no mês</text></svg>' +
+    '<div class="pzl">' + d.map(x => '<button class="pzr" data-rola="p-' + slug(x.q) + '"><span class="pzd pz' + (x.i % 3) + '" aria-hidden="true"></span><span class="tx"><span class="nm">' + esc(nome(x.q)) + ' <small>' + Math.round(x.tot / tot * 100) + '%</small></span><b class="num">' + brl(x.tot) + '</b><span class="sub mu">' + (x.pago >= x.tot - .005 ? 'tudo pago' : x.pago < .005 ? 'nada pago ainda' : 'pago ' + brl(x.pago)) + '</span></span>' + CHEV + '</button>').join('') + '</div></section>';
 }
 
 // ---------- busca rápida ----------

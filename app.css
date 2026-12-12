@@ -495,15 +495,15 @@ button.k::after{content:"";position:absolute;right:10px;top:12px;width:7px;heigh
 .pzg circle.pz{fill:none;stroke-width:14;stroke-linecap:butt;cursor:pointer;transition:stroke-width .2s var(--ease)}
 .pzg .pz0{stroke:var(--pz0)}.pzg .pz1{stroke:var(--pz1)}.pzg .pz2{stroke:var(--pz2)}
 .pzg text{stroke:none;fill:var(--tx);text-anchor:middle;transform:rotate(90deg);transform-origin:44px 44px;font-variant-numeric:tabular-nums}
-.pzg .pzt{font-size:12.5px;font-weight:750}.pzg .pzs{font-size:9px;fill:var(--mu)}
+.pzg .pzt{font-size:13px;font-weight:750}.pzg .pzs{font-size:9px;fill:var(--mu)}
 @media (hover:hover) and (pointer:fine){.pzg circle.pz:hover{stroke-width:17}}
 .pzl{flex:1;min-width:0;display:flex;flex-direction:column}
-.pzr{display:flex;align-items:center;gap:10px;min-height:52px;text-align:left;border-top:1px solid var(--ln);padding:4px 0}
+.pzr{display:flex;align-items:center;gap:10px;min-height:56px;text-align:left;border-top:1px solid var(--ln);padding:4px 0}
 .pzr:first-child{border-top:0}
 .pzr .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .pzr .nm{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzr .nm small{color:var(--mu);font-weight:600;font-size:.8rem}
 .pzr .sub{font-size:.8rem}
-.pzr b{font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
+.pzr .tx b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:1.02rem;line-height:1.25}
 .pzr .chev{width:16px;height:16px;color:var(--mu)}
 .pzd{width:12px;height:12px;border-radius:4px;flex-shrink:0}
 .pzd.pz0{background:var(--pz0)}.pzd.pz1{background:var(--pz1)}.pzd.pz2{background:var(--pz2)}
