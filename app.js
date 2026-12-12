@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 4;
+const VERSAO = 5;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -194,6 +194,9 @@ function telaPagar() {
   }
   if (atual && admin()) hero += botaoExtrato('Marca sozinho as contas que já saíram do banco');
   hero += '</section>';
+  const pizza = FILTRO === 'todas' ? pizzaPessoas(todos.filter(l => l.mes === MES && (l.status === 'aberto' || l.status === 'pago'))) : '';
+  const podeSeg = abertos.some(l => admin() || minha(l));
+  const dica = podeSeg && !ls.get('dica_seg', false) ? '<p class="dica" id="dicaSeg"><span class="dh" aria-hidden="true"></span>Dica: segure o dedo numa conta para marcar como paga.</p>' : '';
   const seg = '<div class="seg" role="tablist"><button role="tab" data-f="minhas" class="' + (FILTRO === 'minhas' ? 'on' : '') + '" aria-selected="' + (FILTRO === 'minhas') + '">Minhas</button><button role="tab" data-f="todas" class="' + (FILTRO === 'todas' ? 'on' : '') + '" aria-selected="' + (FILTRO === 'todas') + '">Da casa toda</button></div>';
   // da casa toda: um bloco para cada pessoa, cada um com o próprio total
   const quemOrdem = [...new Set(todos.map(l => l.quem))].sort((x, y) => (y === eu()?.quem) - (x === eu()?.quem) || String(x).localeCompare(String(y)));
@@ -218,7 +221,7 @@ function telaPagar() {
   };
   let corpo = separa ? quemOrdem.map(corpoDe).join('') : corpoDe(null);
   if (!abertos.length && !conf.length && !pagas.length) corpo = '<div class="box vazio"><b>Nenhuma conta ' + (FILTRO === 'minhas' ? 'sua ' : '') + 'em ' + esc(nomeMes(MES)) + '</b>Toque em <b style="display:inline">+ Conta</b> para lançar uma conta só deste mês, ou cadastre uma conta que se repete em Contas fixas.</div>';
-  return hero + seg + corpo;
+  return hero + seg + pizza + dica + corpo;
 }
 
 function telaSaldo() {
@@ -272,6 +275,8 @@ function telaMais() {
     const on = !!S.config?.thassia_ve_saldo;
     h += '<div class="sec"><span>Quem vê o quê</span></div><div class="box mais"><button class="sl" id="tgSaldo" role="switch" aria-checked="' + on + '"><span class="tx"><span class="nm">Thassia vê o saldo</span><span class="sub mu">' + (on ? 'Ela vê os saldos das contas, mas não muda.' : 'Hoje ela vê só as contas a pagar.') + '</span></span><span class="sw ' + (on ? 'on' : '') + '"></span></button></div>';
   }
+  h += '<div class="sec"><span>Avisos no celular</span></div><div class="box mais"><button class="sl" id="tgAviso" role="switch" aria-checked="false"><span class="tx"><span class="nm">Avisar antes do vencimento</span><span class="sub mu" id="avisoTx">Verificando…</span></span><span class="sw" id="avisoSw"></span></button></div>';
+  h += '<div class="box mais" style="margin-top:10px"><button class="sl" id="maisBusca"><span class="ico"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span><span class="tx"><span class="nm">Buscar conta ou movimento</span><span class="sub mu">Por nome, categoria ou valor</span></span>' + CHEV + '</button></div>';
   h += '<div class="sec"><span>O que mudou</span></div><div class="box" id="hist"><div class="log mu">Carregando…</div></div>';
   h += '<div class="sec"><span>App</span></div><div class="box mais">' +
     '<button class="sl" id="instalar"><span class="tx"><span class="nm">Instalar na tela inicial</span><span class="sub mu">No iPhone: Compartilhar › Adicionar à Tela de Início. No Android: menu ⋮ › Instalar app.</span></span></button>' +
@@ -299,6 +304,10 @@ function ligar() {
   const at = $('#atualizar'); if (at) at.onclick = () => { toast('Buscando…'); carregar(true); };
   const sa = $('#sair'); if (sa) sa.onclick = () => { if (confirm('Sair deste celular? Para entrar de novo você vai precisar do código.')) sair(true); };
   if ($('#hist')) historico();
+  if ($('#tgAviso')) avisosLigar();
+  const mb = $('#maisBusca'); if (mb) mb.onclick = () => abrirBusca();
+  ligarSegurar(m);
+  const ds = $('#dicaSeg'); if (ds) ds.onclick = () => { ls.set('dica_seg', true); ds.remove(); };
 }
 function ir(v) { if (v === VIEW) return; if (v === 'resumo') carregarRel(); history.pushState({ v }, ''); trocar(() => { VIEW = v; render(); scrollTo(0, 0); }); }
 function trocar(fn) {
@@ -1374,6 +1383,125 @@ function ligarGrafico(m) {
   svg.addEventListener('pointercancel', () => { ini = null; sc.style.display = 'none'; });
 }
 
+// ---------- segurar o dedo na conta = paga ----------
+function ligarSegurar(m) {
+  m.querySelectorAll('.it[data-id]').forEach(row => {
+    const btn = row.querySelector('.pg-b'); if (!btn) return; // já paga ou sem permissão
+    let t = null, ini = null, foi = false;
+    const para = () => { clearTimeout(t); t = null; row.classList.remove('segura'); };
+    row.addEventListener('pointerdown', ev => {
+      if (ev.button > 0 || ev.target.closest('.pg-b,.pix,[data-pix],[data-semchave],a')) return;
+      ini = { x: ev.clientX, y: ev.clientY }; foi = false;
+      row.classList.add('segura');
+      t = setTimeout(() => {
+        t = null; foi = true; row.classList.remove('segura');
+        if (!ls.get('dica_seg', false)) { ls.set('dica_seg', true); $('#dicaSeg')?.remove(); }
+        pagarRapido(row.dataset.id, btn);
+      }, 550);
+    });
+    row.addEventListener('pointermove', ev => { if (t && ini && (Math.abs(ev.clientX - ini.x) > 10 || Math.abs(ev.clientY - ini.y) > 10)) para(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => row.addEventListener(k, () => { if (t) para(); }));
+    row.addEventListener('click', ev => { if (foi) { ev.stopPropagation(); ev.preventDefault(); foi = false; } }, true);
+    row.addEventListener('contextmenu', ev => { if (t || foi) ev.preventDefault(); });
+  });
+}
+
+// ---------- pizza: contas do mês de cada pessoa ----------
+function pizzaPessoas(ls_) {
+  const qs = [...new Set(ls_.map(l => l.quem).filter(Boolean))].sort((x, y) => (y === eu()?.quem) - (x === eu()?.quem) || String(x).localeCompare(String(y)));
+  if (qs.length < 2) return '';
+  const val = l => Number((l.status === 'pago' ? (l.valor_pago ?? l.valor) : l.valor) || 0);
+  const d = qs.map((q, i) => { const it = ls_.filter(l => l.quem === q); return { q, i, tot: soma(it, val), pago: soma(it.filter(l => l.status === 'pago'), val), n: it.length }; });
+  const tot = d.reduce((a, x) => a + x.tot, 0); if (!tot) return '';
+  const r = 34, c = 2 * Math.PI * r; let acc = 0;
+  const fat = d.map(x => { const len = x.tot / tot * c, gap = d.length > 1 ? Math.min(3, len / 3) : 0; const f = '<circle class="pz pz' + (x.i % 3) + '" data-rola="p-' + slug(x.q) + '" cx="44" cy="44" r="' + r + '" stroke-dasharray="' + Math.max(.1, len - gap).toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"><title>' + esc(x.q) + ': ' + brl(x.tot) + '</title></circle>'; acc += len; return f; }).join('');
+  const nome = q => q === eu()?.quem ? 'Você' : q;
+  const desc = d.map(x => nome(x.q) + ' ' + Math.round(x.tot / tot * 100) + '%').join(', ');
+  return '<section class="pizza" aria-label="Contas de ' + esc(nomeMes(MES)) + ' por pessoa">' +
+    '<svg class="pzg" viewBox="0 0 88 88" role="img" aria-label="Contas do mês por pessoa: ' + esc(desc) + '">' + fat + '<text x="44" y="42" class="pzt">' + esc(brlK(tot)) + '</text><text x="44" y="55" class="pzs">no mês</text></svg>' +
+    '<div class="pzl">' + d.map(x => '<button class="pzr" data-rola="p-' + slug(x.q) + '"><span class="pzd pz' + (x.i % 3) + '" aria-hidden="true"></span><span class="tx"><span class="nm">' + esc(nome(x.q)) + ' <small>' + Math.round(x.tot / tot * 100) + '%</small></span><span class="sub mu">' + (x.pago >= x.tot - .005 ? 'tudo pago' : x.pago < .005 ? 'nada pago ainda' : 'pago ' + brl(x.pago)) + '</span></span><b class="num">' + brl(x.tot) + '</b>' + CHEV + '</button>').join('') + '</div></section>';
+}
+
+// ---------- busca rápida ----------
+let BUSCA_Q = '';
+const semAc = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function achouValor(q, v) {
+  const t = q.replace(/[^\d,.]/g, ''); if (!t || !/\d/.test(t) || v === null || v === undefined) return false;
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  return isFinite(n) && n > 0 && Math.abs(Number(v) - n) < (t.includes(',') || t.includes('.') ? 0.01 : 1);
+}
+function buscar(q) {
+  const k = semAc(q).trim(); if (k.length < 2) return null;
+  const tem = (...xs) => xs.some(x => semAc(x).includes(k));
+  const lanc = (S?.lanc || []).filter(l => !l.apagado && (tem(l.nome, l.quem, l.obs) || achouValor(q, l.valor) || achouValor(q, l.valor_pago)))
+    .sort((a, b) => (a.status === 'pago') - (b.status === 'pago') || a.vencimento.localeCompare(b.vencimento));
+  const contas = (S?.contas || []).filter(c => tem(c.nome, c.pix_nome, c.categoria) || achouValor(q, c.valor));
+  const mov = (REL?.mov || []).filter(m => tem(m.descricao, m.categoria, m.meio) || achouValor(q, m.valor));
+  return { lanc, contas, mov };
+}
+function abrirBusca() {
+  const fn = () => {
+    folha('<h2 id="shT">Buscar</h2><label class="f busca"><span class="hide">Buscar</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="bq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Conta, categoria ou valor" value="' + esc(BUSCA_Q) + '"' + (BUSCA_Q ? '' : ' autofocus') + '></label><div id="bres" aria-live="polite"></div>', s => {
+      const inp = s.querySelector('#bq'), res = s.querySelector('#bres');
+      const mostra = () => {
+        BUSCA_Q = inp.value; const r = buscar(BUSCA_Q);
+        if (!r) { res.innerHTML = '<p class="mu bdica">Digite pelo menos 2 letras. Procura nas contas de ' + esc(nomeMes(MES)) + ', nas atrasadas e nas contas fixas' + (admin() ? ', e nos movimentos deste mês e do anterior' : '') + '. Um valor como 150 ou 89,90 também serve.</p>'; return; }
+        let h = '';
+        if (r.lanc.length) h += secF('Contas de ' + nomeMes(MES), plural(r.lanc.length, 'conta', 'contas')) + lista(r.lanc.slice(0, 40), rowL);
+        if (r.contas.length) h += secF('Contas fixas', plural(r.contas.length, 'conta', 'contas')) + '<div class="box dlb">' + r.contas.slice(0, 20).map(c => '<button class="dl" data-cfx="' + c.id + '"><span class="dd" aria-hidden="true">' + (c.dia_txt && /fim/i.test(c.dia_txt) ? 'fim' : (c.dia || '—')) + '</span><span class="tx"><span class="nm">' + esc(c.nome) + '</span><span class="sub"><span>todo mês</span>' + (c.quem ? '<span>' + esc(c.quem) + '</span>' : '') + '</span></span><span class="v">' + (c.valor === null ? 'varia' : brl(c.valor)) + '</span>' + CHEV + '</button>').join('') + '</div>';
+        if (r.mov.length) h += secF('Movimentos', plural(r.mov.length, 'movimento', 'movimentos')) + lista(r.mov.slice(0, 40), rowM);
+        if (!h) h = '<div class="box vazio"><b>Nada com “' + esc(BUSCA_Q.trim()) + '”</b>Tente outra palavra ou só o começo do nome.</div>';
+        res.innerHTML = h;
+        ligarToques(res, true);
+        res.querySelectorAll('[data-cfx]').forEach(b => b.onclick = () => { const id = b.dataset.cfx; fecharFolha(true); setTimeout(() => editarFixa(id), 80); });
+      };
+      inp.addEventListener('input', mostra);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      mostra();
+    });
+  };
+  if (admin() && !REL && !REL_CARREGANDO) carregarRel().then(() => { if (FOLHA && CUR === fn) refazFolha(); }).catch(() => {});
+  FOLHA ? sub(fn) : abre(fn);
+}
+
+// ---------- avisos no celular (Web Push) ----------
+const ehIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function avisoSub() { try { const r = await navigator.serviceWorker.ready; return await r.pushManager.getSubscription(); } catch (e) { return null; } }
+function aparelho() { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Navegador'; }
+async function avisosLigar() {
+  const b = $('#tgAviso'), tx = $('#avisoTx'), sw = $('#avisoSw'); if (!b) return;
+  const pinta = (on, msg) => { b.setAttribute('aria-checked', String(on)); sw.classList.toggle('on', on); tx.textContent = msg; };
+  const quando = 'Às 8h, no dia anterior e no dia do vencimento das suas contas. Cartão fica de fora.';
+  const pode = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!pode) { pinta(false, ehIOS() && !instalado() ? 'No iPhone, os avisos só funcionam com o app instalado: Compartilhar › Adicionar à Tela de Início, e abra por lá.' : 'Este navegador não recebe avisos. Use o app instalado no celular.'); b.onclick = () => toast(tx.textContent); return; }
+  if (Notification.permission === 'denied') { pinta(false, 'Os avisos estão bloqueados para este app nas configurações do celular. Libere lá e volte aqui.'); b.onclick = () => toast(tx.textContent); return; }
+  const sub0 = await avisoSub();
+  pinta(!!sub0 && Notification.permission === 'granted', sub0 && Notification.permission === 'granted' ? 'Ligado neste celular. ' + quando : quando);
+  b.onclick = async () => {
+    if (b.disabled) return; b.disabled = true;
+    try {
+      const atual = await avisoSub();
+      if (atual && Notification.permission === 'granted') {
+        try { await api('push_sair', { endpoint: atual.endpoint }); } catch (e) {}
+        await atual.unsubscribe(); pinta(false, quando); toast('Avisos desligados neste celular.'); return;
+      }
+      tx.textContent = 'Ligando…';
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { pinta(false, perm === 'denied' ? 'Você não permitiu os avisos. Dá para liberar nas configurações do celular.' : quando); return; }
+      const { chave } = await api('push_chave');
+      const reg = await navigator.serviceWorker.ready;
+      const s = atual || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(chave) });
+      const r = await api('push_inscrever', { sub: s.toJSON(), aparelho: aparelho() });
+      pinta(true, 'Ligado neste celular. ' + quando);
+      vib([10, 40, 14]);
+      toast(r.enviados ? 'Pronto. Mandei um aviso de teste agora.' : 'Avisos ligados.');
+    } catch (e) { pinta(false, quando); toast('Não consegui ligar os avisos: ' + (e.message || e)); }
+    finally { b.disabled = false; }
+  };
+}
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 (function inicio() {
   const q = new URLSearchParams(location.search);
@@ -1382,6 +1510,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   if (q.has('c') || q.has('v') || q.has('extrato')) history.replaceState(null, '', location.pathname);
   if (ext && COD) setTimeout(async () => { const fs = q.has('extrato') ? await arquivosCompartilhados() : []; if (admin()) abrirExtrato(fs); else if (fs.length) toast('Só o Artur manda extrato.'); }, 300);
   if (q.get('c')) return entrar(q.get('c'));
+  const bb = $('#busca'); if (bb) bb.onclick = () => abrirBusca();
   ls.set('ult_mes', MES);
   if (COD) { S = ls.get('s_' + MES, null); render(); carregar(); }
   else render();

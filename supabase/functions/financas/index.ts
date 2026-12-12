@@ -1,6 +1,7 @@
 // Finanças da Casa – servidor (Supabase Edge Function "financas")
 // Tabelas fin_* no mesmo projeto do BZD/Mercado. Login por código (o mesmo do app Mercado).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CORS = {
@@ -269,6 +270,62 @@ Contas em aberto: ${JSON.stringify(abertas.map((l: any) => ({ id: l.id, nome: l.
   return { tipo_doc: tipoDoc, banco: String(ia.banco || ofx?.banco || "").slice(0, 30), conta, contas_saldo: nomesSaldo, periodo: per, saldo, movs, pagos, fatura, avisos };
 }
 
+// ---------- avisos no celular (Web Push) ----------
+let VAP: any = null;
+async function vapid() {
+  if (VAP) return VAP;
+  const { data } = await db.from("fin_meta").select("chave,valor").in("chave", ["vapid_pub", "vapid_priv"]);
+  const m: any = Object.fromEntries((data || []).map((x: any) => [x.chave, x.valor]));
+  if (!m.vapid_pub || !m.vapid_priv) {
+    // primeira vez: as chaves nascem aqui no servidor e ficam só no banco
+    const k = webpush.generateVAPIDKeys();
+    await db.from("fin_meta").upsert([{ chave: "vapid_pub", valor: k.publicKey }, { chave: "vapid_priv", valor: k.privateKey }], { onConflict: "chave", ignoreDuplicates: true });
+    const { data: d2 } = await db.from("fin_meta").select("chave,valor").in("chave", ["vapid_pub", "vapid_priv"]);
+    for (const x of d2 || []) m[x.chave] = x.valor;
+  }
+  webpush.setVapidDetails("https://nossosom.github.io/mercado/financas/", m.vapid_pub, m.vapid_priv);
+  VAP = m; return m;
+}
+async function avisar(pessoaId: string, msg: { title: string; body: string; tag?: string; url?: string }) {
+  await vapid();
+  const { data: subs } = await db.from("fin_push").select("id,sub").eq("pessoa_id", pessoaId);
+  let n = 0;
+  for (const s of subs || []) {
+    try { await webpush.sendNotification(s.sub, JSON.stringify(msg), { TTL: 20 * 3600, urgency: "normal" }); n++; }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("fin_push").delete().eq("id", s.id); else console.error("push", e?.statusCode, e?.body || String(e)); }
+  }
+  if (n) await db.from("fin_push").update({ ult_envio: new Date().toISOString() }).eq("pessoa_id", pessoaId);
+  return n;
+}
+const brlS = (v: any) => v === null || v === undefined ? "sem valor" : "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function avisosDoDia(forcar = false) {
+  const h = hoje(), am = somaDias(h, 1);
+  if (!forcar) {
+    const { data: ult } = await db.from("fin_meta").select("valor").eq("chave", "avisos_ult").maybeSingle();
+    if (ult?.valor === h) return { ja: true };
+  }
+  await gerarMes(mesDe(h)); if (mesDe(am) !== mesDe(h)) await gerarMes(mesDe(am));
+  const { data: subs } = await db.from("fin_push").select("pessoa_id");
+  const ids = [...new Set((subs || []).map((x: any) => x.pessoa_id))];
+  const res: any[] = [];
+  for (const id of ids) {
+    const { data: p } = await db.from("fin_pessoas").select("id,nome,quem").eq("id", id).maybeSingle();
+    if (!p?.quem) continue;
+    const { data: ls } = await db.from("fin_lanc").select("nome,valor,vencimento,forma").eq("quem", p.quem).eq("status", "aberto").eq("apagado", false).in("vencimento", [h, am]).order("valor", { ascending: false });
+    const it = (ls || []).filter((l: any) => !/cart/i.test(l.forma || ""));
+    if (!it.length) { res.push({ p: p.nome, n: 0 }); continue; }
+    const hj = it.filter((l: any) => l.vencimento === h), amn = it.filter((l: any) => l.vencimento === am);
+    const tot = it.reduce((a: number, l: any) => a + Number(l.valor || 0), 0);
+    const title = it.length === 1 ? (hj.length ? "Vence hoje: " : "Vence amanhã: ") + it[0].nome
+      : (hj.length && amn.length ? it.length + " contas vencem hoje e amanhã" : it.length + " contas vencem " + (hj.length ? "hoje" : "amanhã")) + " · " + brlS(tot);
+    const body = it.length === 1 ? brlS(it[0].valor) + ". Toque para pagar ou copiar o Pix."
+      : it.slice(0, 4).map((l: any) => l.nome + " " + brlS(l.valor) + (hj.length && amn.length ? (l.vencimento === h ? " (hoje)" : " (amanhã)") : "")).join(" · ") + (it.length > 4 ? " e mais " + (it.length - 4) : "");
+    res.push({ p: p.nome, n: it.length, enviados: await avisar(p.id, { title, body, tag: "venc-" + h, url: "./?v=pagar" }) });
+  }
+  await db.from("fin_meta").upsert({ chave: "avisos_ult", valor: h });
+  return { ok: true, res };
+}
+
 function podeMexer(eu: any, quem: string) { return eu.papel === "admin" || quem === eu.quem; }
 
 Deno.serve(async (req) => {
@@ -284,6 +341,7 @@ Deno.serve(async (req) => {
       const { data: t } = await db.from("fin_meta").select("valor").eq("chave", "tarefa_token").single();
       if (!b.token || b.token !== t?.valor) return out({ erro: "token inválido" }, 401);
       const mes = String(b.mes || mesDe(hoje()));
+      if (acao === "tarefa_avisos") return out(await avisosDoDia(!!b.forcar));
       if (acao === "tarefa_ler") { await gerarMes(mes); return out(await estado({ papel: "admin", nome: "Tarefa", quem: "Artur" }, mes)); }
       if (acao === "tarefa_aplicar") {
         // b.pagos: [{id, valor_pago, pago_em, pago_de}] · b.saldos: [{conta, saldo, data, fonte}] · b.novos: [{nome, vencimento, valor, quem}]
@@ -331,6 +389,14 @@ Deno.serve(async (req) => {
     const admin = eu.papel === "admin";
 
     if (acao === "ver") return out({ ver: await ver() });
+    if (acao === "push_chave") return out({ chave: (await vapid()).vapid_pub });
+    if (acao === "push_inscrever") {
+      const sub = b.sub; if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth || !/^https:\/\//.test(sub.endpoint)) return out({ erro: "Inscrição inválida" }, 400);
+      await db.from("fin_push").upsert({ endpoint: sub.endpoint, pessoa_id: eu.id, sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, aparelho: String(b.aparelho || "").slice(0, 80) }, { onConflict: "endpoint" });
+      const n = await avisar(eu.id, { title: "Avisos ligados", body: "Vou avisar aqui um dia antes de cada conta " + (eu.quem ? "sua " : "") + "vencer, às 8h.", tag: "teste" });
+      return out({ ok: true, enviados: n });
+    }
+    if (acao === "push_sair") { await db.from("fin_push").delete().eq("endpoint", String(b.endpoint || "")).eq("pessoa_id", eu.id); return out({ ok: true }); }
     if (acao === "estado") return out(await estado(eu, String(b.mes || mesDe(hoje())).slice(0, 7)));
 
     if (acao === "pagar" || acao === "desfazer") {
