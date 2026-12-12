@@ -190,11 +190,11 @@ function telaPagar() {
   const ch = [];
   if (atr.length) ch.push('<button class="chip rd" data-rola="g-atr"><b>' + plural(atr.length, 'atrasada', 'atrasadas') + '</b> · ' + brl(soma(atr, l => l.valor)) + '</button>');
   if (hj.length) ch.push('<button class="chip am" data-rola="g-hj"><b>' + plural(hj.length, 'vence hoje', 'vencem hoje') + '</b></button>');
+  if (atual && admin()) ch.push('<button class="chip ext" data-extrato="1" aria-label="Enviar extrato do banco">' + ICO_EXT + '<b>Extrato</b></button>');
   if (S.saldos && atual) {
     const sobra = sobraFimMes();
     ch.push('<button class="chip' + (sobra < 0 ? ' rd' : '') + '" data-det="sobra">Sobra no fim do mês <b>' + brl(sobra) + '</b></button>');
   }
-  if (atual && admin()) ch.push('<button class="chip ext" data-extrato="1" aria-label="Enviar extrato do banco">' + ICO_EXT + '<b>Extrato</b></button>');
   if (ch.length) hero += '<div class="chips">' + ch.join('') + '</div>';
   hero += '</section>';
   const pizza = FILTRO === 'todas' ? pizzaPessoas(todos.filter(l => l.mes === MES && (l.status === 'aberto' || l.status === 'pago'))) : '';
