@@ -38,3 +38,11 @@ insert into fin_meta(chave, valor, ver) values ('config', '{"thassia_ve_saldo":f
 insert into fin_pessoas(nome, codigo, papel, quem, ordem)
   select nome, codigo, case when nome='Artur' then 'admin' else 'membro' end, nome, ordem from mc_pessoas
   where nome in ('Artur','Thassia') on conflict do nothing;
+
+-- Relatórios (dez/2026): movimentos dos extratos e dados do antigo painel (limites, metas, T-Cross, INSS, MEI em fin_meta rel_*)
+create table if not exists fin_mov (
+  id uuid primary key default gen_random_uuid(), data date not null, tipo text not null check (tipo in ('Entrada','Saída')),
+  descricao text, categoria text default 'Outros', valor numeric not null, meio text, origem text default 'app',
+  apagado boolean default false, criado_em timestamptz default now());
+create index if not exists fin_mov_data on fin_mov(data) where not apagado;
+alter table fin_mov enable row level security;

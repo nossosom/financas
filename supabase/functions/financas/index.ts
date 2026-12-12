@@ -85,6 +85,32 @@ async function estado(eu: any, mes: string) {
   return { ver: v, eu, mes, hoje: hoje(), lanc: [...(atr.data || []), ...(l.data || [])], contas: c.data, saldos: s.data, pagos_depois: pagosDepois, pessoas: p.data, config: cfg };
 }
 
+// relatórios (só o Artur): movimentos do mês e do anterior + dados fixos do antigo painel
+const REL_CHAVES = ["limites", "metas", "tcross", "inss", "mei", "mov_cobertura"];
+async function relatorio(mes: string) {
+  const ini = somaMes(mes, -1) + "-01", fim = mes + "-" + String(ultimoDia(mes)).padStart(2, "0");
+  const [m, r] = await Promise.all([
+    db.from("fin_mov").select("id,data,tipo,descricao,categoria,valor,meio,origem").eq("apagado", false).gte("data", ini).lte("data", fim).order("data", { ascending: false }),
+    db.from("fin_meta").select("chave,valor").in("chave", REL_CHAVES.map((k) => "rel_" + k)),
+  ]);
+  const rel: any = {};
+  for (const x of r.data || []) { try { rel[x.chave.slice(4)] = JSON.parse(x.valor); } catch (_e) { /* ignora */ } }
+  const { data: ult } = await db.from("fin_mov").select("data").eq("apagado", false).order("data", { ascending: false }).limit(1);
+  return { mes, mov: m.data || [], rel, ultimo_mov: ult?.[0]?.data || null };
+}
+async function guardarMovs(movs: any[]) {
+  let n = 0;
+  for (const x of movs || []) {
+    const valor = num(x.valor);
+    if (!x.data || !["Entrada", "Saída"].includes(x.tipo) || valor === null) continue;
+    const { data: ja } = await db.from("fin_mov").select("id").eq("data", x.data).eq("tipo", x.tipo).eq("valor", valor).eq("descricao", x.descricao || "").eq("apagado", false).limit(1);
+    if (ja?.length) continue;
+    await db.from("fin_mov").insert({ data: x.data, tipo: x.tipo, descricao: x.descricao || "", categoria: x.categoria || "Outros", valor, meio: x.meio || null, origem: "tarefa" });
+    n++;
+  }
+  return n;
+}
+
 function podeMexer(eu: any, quem: string) { return eu.papel === "admin" || quem === eu.quem; }
 
 Deno.serve(async (req) => {
@@ -118,6 +144,12 @@ Deno.serve(async (req) => {
         for (const x of b.novos || []) {
           if (!x.nome || !x.vencimento) continue;
           await db.from("fin_lanc").insert({ mes: mesDe(x.vencimento), nome: x.nome, vencimento: x.vencimento, valor: num(x.valor), quem: x.quem || "Artur", origem: "tarefa", obs: x.obs || null });
+          n++;
+        }
+        n += await guardarMovs(b.movs || []);
+        for (const k of Object.keys(b.rel || {})) {
+          if (!REL_CHAVES.includes(k)) continue;
+          await db.from("fin_meta").upsert({ chave: "rel_" + k, valor: JSON.stringify(b.rel[k]) });
           n++;
         }
         await log("Tarefa", acao, { n });
@@ -242,6 +274,38 @@ Deno.serve(async (req) => {
       const cfg = { ...(await config()), ...(b.config || {}) };
       await db.from("fin_meta").upsert({ chave: "config", valor: JSON.stringify(cfg) });
       await log(eu.nome, acao, cfg);
+      return out({ ok: true, ver: await bump() });
+    }
+
+    if (acao === "relatorio") {
+      if (!admin) return out({ erro: "Os relatórios são só do Artur." }, 403);
+      return out(await relatorio(String(b.mes || mesDe(hoje())).slice(0, 7)));
+    }
+
+    if (acao === "mov_salvar" && admin) {
+      const d = b.d || {};
+      const valor = num(d.valor);
+      const campos: any = {};
+      for (const k of ["data", "tipo", "descricao", "categoria", "meio"]) if (k in d) campos[k] = d[k] === "" ? null : d[k];
+      if ("valor" in d) campos.valor = valor;
+      if (campos.tipo && !["Entrada", "Saída"].includes(campos.tipo)) return out({ erro: "Tipo inválido" }, 400);
+      if (d.id) await db.from("fin_mov").update(campos).eq("id", d.id);
+      else {
+        if (!campos.data || !campos.tipo || valor === null) return out({ erro: "Preencha data, tipo e valor." }, 400);
+        await db.from("fin_mov").insert({ ...campos, categoria: campos.categoria || "Outros", origem: "app" });
+      }
+      await log(eu.nome, acao, { nome: campos.descricao, ...campos });
+      return out({ ok: true, ver: await bump() });
+    }
+    if (acao === "mov_apagar" && admin) {
+      await db.from("fin_mov").update({ apagado: !b.voltar }).eq("id", b.id);
+      await log(eu.nome, acao, { id: b.id, voltar: !!b.voltar });
+      return out({ ok: true, ver: await bump() });
+    }
+    if (acao === "rel_salvar" && admin) {
+      if (!["limites", "metas"].includes(b.chave) || !Array.isArray(b.valor)) return out({ erro: "Não dá para mudar isso pelo app." }, 400);
+      await db.from("fin_meta").upsert({ chave: "rel_" + b.chave, valor: JSON.stringify(b.valor) });
+      await log(eu.nome, acao, { nome: b.chave === "limites" ? "Limites do mês" : "Metas" });
       return out({ ok: true, ver: await bump() });
     }
 
