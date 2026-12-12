@@ -9,7 +9,7 @@ const ls = {
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '—' : BRL.format(Number(v));
+const brl = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '—' : BRL.format(Number(v)).replace('-', '−');
 const PL = new Intl.PluralRules('pt-BR');
 const plural = (n, um, varios) => n + ' ' + (PL.select(n) === 'one' ? um : varios);
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -102,8 +102,7 @@ function render() {
   $('#nSaldo').classList.toggle('hide', S ? !temSaldo : !admin());
   document.querySelectorAll('nav button').forEach(b => { b.classList.toggle('on', b.dataset.v === VIEW); b.setAttribute('aria-current', b.dataset.v === VIEW ? 'page' : 'false'); });
   $('#fab').classList.toggle('hide', VIEW !== 'pagar');
-  $('.top').style.visibility = (VIEW === 'pagar' || VIEW === 'saldo') ? '' : 'hidden';
-  $('.top').style.display = (VIEW === 'pagar') ? '' : 'none';
+    $('.top').style.display = (VIEW === 'pagar') ? '' : 'none';
   const off = $('#off');
   if (OPS.length) { off.textContent = 'Sem internet: ' + plural(OPS.length, 'mudança vai', 'mudanças vão') + ' para o servidor quando a conexão voltar.'; off.classList.remove('hide'); }
   else off.classList.add('hide');
@@ -230,7 +229,8 @@ function telaFixas() {
     const sub = [];
     if (c.pix_chave) sub.push('<span class="tag">Pix ' + esc(c.pix_tipo || '') + '</span>');
     else if (c.pix_tipo) sub.push('<span class="tag am">falta a chave Pix</span>');
-    sub.push('<span>' + esc(c.como_pagar || ({ pix: 'Pix', boleto: 'Boleto', debito: 'Débito automático', cartao: 'No cartão' }[c.forma] || '')) + '</span>');
+    const como = c.como_pagar || (c.pix_chave ? '' : ({ pix: 'Pix', boleto: 'Boleto', debito: 'Débito automático', cartao: 'No cartão' }[c.forma] || ''));
+    if (como) sub.push('<span>' + esc(como) + '</span>');
     if (FILTRO === 'todas' && c.quem !== eu()?.quem) sub.push('<span class="tag">' + esc(c.quem) + '</span>');
     return '<button class="it fx" data-conta="' + c.id + '" style="width:100%;text-align:left"><span class="dt" aria-hidden="true"><b>' + (c.dia_txt && /fim/i.test(c.dia_txt) ? 'fim' : (c.dia || '—')) + '</b></span><span class="tx"><span class="nm">' + esc(c.nome) + '</span><span class="sub">' + sub.join('') + '</span></span><span class="dir"><span class="v">' + (c.valor === null ? 'varia' : brl(c.valor)) + '</span>' + (c.variavel && c.valor !== null ? '<span class="mu" style="font-size:.74rem">média</span>' : '') + '</span></button>';
   };
@@ -295,7 +295,8 @@ async function copiarPixDe(id, el) {
 }
 async function pagarRapido(id, btn) {
   const l = acharL(id); if (!l) return;
-  if (l.valor === null || l.valor === undefined) return abrirConta(id, true);
+  const c = contaDe(l);
+  if (l.valor === null || l.valor === undefined || (c && c.variavel)) return abrirConta(id, true);
   const d = { id, valor_pago: l.valor, pago_em: hoje(), pago_de: pagoDePadrao(l) };
   marcarPago(l, d, btn);
 }
