@@ -476,3 +476,4 @@ button.k::after{content:"";position:absolute;right:10px;top:12px;width:7px;heigh
 @keyframes cresce{from{width:0}}
 @keyframes sobe{from{opacity:0;transform:translateY(6px)}}
 @media (max-width:360px){.ab{width:72px;height:72px}.anel{width:68px;height:68px}.hero .big{font-size:2rem}}
+.anel text,.graf .hit,.graf .area,.graf .scrub rect,.graf .scrub text{stroke:none}
