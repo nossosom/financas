@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 3;
+const VERSAO = 4;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -112,7 +112,7 @@ function render() {
   if (VIEW === 'resumo' && !admin()) VIEW = 'pagar';
   m.innerHTML = VIEW === 'pagar' ? voltaDoBanco() + telaPagar() : VIEW === 'resumo' ? telaResumo() : VIEW === 'saldo' ? telaSaldo() : VIEW === 'fixas' ? telaFixas() : telaMais();
   ligar();
-  if (!ABRIU) { m.classList.add('intro'); [...m.children].forEach((c, i) => c.style.setProperty('--i', i)); ABRIU = true; setTimeout(() => m.classList.remove('intro'), 900); }
+  if (!ABRIU) { contarNumeros(m); m.classList.add('intro'); [...m.children].forEach((c, i) => c.style.setProperty('--i', i)); ABRIU = true; setTimeout(() => m.classList.remove('intro'), 900); }
 }
 function esqueleto() {
   return '<div class="hero"><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:38px;width:65%;margin:10px 0"></div><div class="sk" style="height:8px"></div></div>' +
@@ -150,11 +150,12 @@ function linha(l) {
     (pago ? '' : pix ? pixLinha(l, pix) : semChaveLinha(l)) +
   '</div>';
 }
-function grupo(tit, itens, cls = '', total = true) {
+function grupo(tit, itens, cls = '', total = true, chave = '', id = '') {
   if (!itens.length) return '';
   const soma = itens.reduce((a, l) => a + Number((l.status === 'pago' ? (l.valor_pago ?? l.valor) : l.valor) || 0), 0);
-  return '<div class="sec ' + cls + '"><span>' + esc(tit) + '</span><span class="ct">' + (total ? brl(soma) : plural(itens.length, 'conta', 'contas')) + '</span></div>' +
-    '<div class="box">' + itens.map(linha).join('') + '</div>';
+  const k = slug((chave || '') + '-' + tit), f = FECH.has(k);
+  return '<button class="sec tgl ' + cls + '" data-tg="' + k + '"' + (id ? ' data-ali="' + id + '"' : '') + ' aria-expanded="' + !f + '"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>' + esc(tit) + '</span><span class="ct">' + plural(itens.length, 'conta', 'contas') + (total ? ' · ' + brl(soma) : '') + '</span></button>' +
+    '<div class="box' + (f ? ' fechado' : '') + '">' + itens.map(linha).join('') + '</div>';
 }
 function telaPagar() {
   const h = hoje();
@@ -173,22 +174,23 @@ function telaPagar() {
   const pct = tot ? Math.round(pago / tot * 100) : 0;
   const atual = MES === mesDe(h);
   const futuro = MES > mesDe(h);
-  let hero = '<section class="hero" aria-label="Resumo de ' + esc(nomeMes(MES)) + '">' +
-    '<div class="rot">' + (futuro ? 'Previsto para ' + esc(nomeMes(MES)) : abertos.length ? 'Falta pagar' + (FILTRO === 'minhas' && S.eu ? '' : '') : 'Tudo pago') + '</div>' +
-    '<div class="big">' + (abertos.length ? brl(falta) : '✓ ' + brl(pago)) + '</div>' +
-    '<div class="lin">' + (abertos.length ? plural(abertos.length, 'conta', 'contas') + (atr.length ? ' · <b class="neg">' + plural(atr.length, 'atrasada', 'atrasadas') + '</b>' : '') + (semValor ? ' · ' + plural(semValor, 'sem valor', 'sem valor') : '') : 'Nenhuma conta em aberto neste mês.') + '</div>' +
-    (tot && !futuro ? '<div class="bar" role="img" aria-label="' + pct + '% pago"><i style="width:' + pct + '%"></i></div><div class="lin"><b>' + brl(pago) + '</b> pagos de ' + brl(tot) + '</div>' : '');
+  let hero = '<section class="hero" aria-label="Resumo de ' + esc(nomeMes(MES)) + '"><div class="hgrid">' +
+    '<button class="hb" data-det="' + (abertos.length ? 'falta' : 'pagas') + '"><span class="rot">' + (futuro ? 'Previsto para ' + esc(nomeMes(MES)) : abertos.length ? 'Falta pagar' : 'Tudo pago') + CHEV + '</span>' +
+    '<span class="big" data-n="' + (abertos.length ? falta : pago) + '">' + (abertos.length ? brl(falta) : brl(pago)) + '</span>' +
+    '<span class="lin">' + (abertos.length ? plural(abertos.length, 'conta', 'contas') + (semValor ? ' · ' + plural(semValor, 'sem valor', 'sem valor') : '') : 'Nenhuma conta em aberto neste mês.') + '</span></button>' +
+    (tot && !futuro ? '<button class="ab" data-det="pagas" aria-label="' + pct + '% pago: ' + brl(pago) + ' de ' + brl(tot) + '. Ver as contas pagas">' + anel(pct, 'pago') + '</button>' : '') + '</div>' +
+    (atr.length || (tot && !futuro) ? '<div class="chips">' + (atr.length ? '<button class="chip rd" data-rola="g-atr"><b>' + plural(atr.length, 'atrasada', 'atrasadas') + '</b> · ' + brl(soma(atr, l => l.valor)) + '</button>' : '') + (hj.length ? '<button class="chip am" data-rola="g-hj"><b>' + plural(hj.length, 'vence hoje', 'vencem hoje') + '</b></button>' : '') + (tot && !futuro ? '<button class="chip" data-det="pagas"><b>' + brl(pago) + '</b> pagos de ' + brl(tot) + '</button>' : '') + '</div>' : '');
   if (FILTRO === 'todas' && abertos.length) {
     const porQ = {}; abertos.forEach(l => porQ[l.quem] = (porQ[l.quem] || 0) + Number(l.valor || 0));
     const ks = Object.keys(porQ).sort((x, y) => (y === eu()?.quem) - (x === eu()?.quem));
-    if (ks.length > 1) hero += '<div class="divq">' + ks.map(k => '<span><small>' + esc(k) + '</small><b>' + brl(porQ[k]) + '</b></span>').join('') + '</div>';
+    if (ks.length > 1) hero += '<div class="divq">' + ks.map(k => '<button data-rola="p-' + slug(k) + '"><small>' + esc(k) + '</small><b>' + brl(porQ[k]) + '</b></button>').join('') + '</div>';
   }
   // quanto sobra depois das contas (só o que sai das contas do Artur neste mês; cartão fica para a fatura)
   if (S.saldos && atual) {
     const disp = S.saldos.filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
     const saiConta = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === MES || l.vencimento < h)).reduce((a, l) => a + Number(l.valor || 0), 0);
     const sobra = disp - saiConta;
-    hero += '<button class="sobra" data-ir="saldo" style="width:100%;text-align:left"><span>Depois de pagar as contas do Artur, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b></button>';
+    hero += '<button class="sobra" data-det="sobra"><span>Depois de pagar as contas do Artur, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>';
   }
   if (atual && admin()) hero += botaoExtrato('Marca sozinho as contas que já saíram do banco');
   hero += '</section>';
@@ -201,13 +203,14 @@ function telaPagar() {
     const pa = so(pagas), cf = so(conf), ab = so(abertos);
     const fq = ab.reduce((t, l) => t + Number(l.valor || 0), 0), pq = pa.reduce((t, l) => t + Number(l.valor_pago ?? l.valor ?? 0), 0);
     let c = '';
-    if (q) c += '<div class="pessoa"><b>' + esc(q === eu()?.quem ? 'Suas contas' : 'Contas ' + (q === 'Thassia' ? 'da ' : 'do ') + q) + '</b><span>' + (ab.length ? 'falta <b class="num">' + brl(fq) + '</b>' : 'tudo pago') + (pq ? ' · pago ' + brl(pq) : '') + '</span></div>';
-    if (futuro) c += grupo('Contas de ' + nomeMes(MES), ab);
+    if (q) c += '<div class="pessoa" id="p-' + slug(q) + '"><b>' + esc(q === eu()?.quem ? 'Suas contas' : 'Contas ' + (q === 'Thassia' ? 'da ' : 'do ') + q) + '</b><span>' + (ab.length ? 'falta <b class="num">' + brl(fq) + '</b>' : 'tudo pago') + (pq ? ' · pago ' + brl(pq) : '') + '</span></div>';
+    const pr = q || 'eu';
+    if (futuro) c += grupo('Contas de ' + nomeMes(MES), ab, '', true, pr);
     else {
-      c += grupo('Atrasadas', so(atr), 'rd');
-      c += grupo('Vencem hoje', so(hj), 'am');
-      c += grupo('Próximos 7 dias', so(sem));
-      c += grupo(atual ? 'Até o fim do mês' : 'Em aberto', so(dep));
+      c += grupo('Atrasadas', so(atr), 'rd', true, pr, 'g-atr');
+      c += grupo('Vencem hoje', so(hj), 'am', true, pr, 'g-hj');
+      c += grupo('Próximos 7 dias', so(sem), '', true, pr);
+      c += grupo(atual ? 'Até o fim do mês' : 'Em aberto', so(dep), '', true, pr);
     }
     if (cf.length) c += '<div class="sec am"><span>Conferir se foi paga</span><span class="ct">' + brl(cf.reduce((t, l) => t + Number(l.valor || 0), 0)) + '</span></div><div class="box">' + cf.map(linha).join('') + '</div>';
     if (pa.length) c += '<details class="pagas"' + (ab.length ? '' : ' open') + '><summary><div class="sec"><svg class="chev" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M9 6l6 6-6 6"/></svg><span>Pagas</span><span class="ct">' + plural(pa.length, 'conta', 'contas') + ' · ' + brl(pq) + '</span></div></summary><div class="box">' + pa.map(linha).join('') + '</div></details>';
@@ -229,14 +232,14 @@ function telaSaldo() {
     const est = saldoEstimado(s), pd = pagosDepoisDe(s);
     const ic = /c6/i.test(s.conta) ? '<span class="ico c6">C6</span>' : /bb/i.test(s.conta) ? '<span class="ico bb">BB</span>' : '<span class="ico">R$</span>';
     const sub = s.saldo === null ? 'Saldo ainda não informado' : 'Extrato de ' + ddmm(s.data) + (pd.length ? ' · menos ' + plural(pd.length, 'pagamento', 'pagamentos') + ' depois' : '');
-    return '<button class="sl" data-saldo="' + esc(s.conta) + '"' + (admin() ? '' : ' disabled') + '>' + ic + '<span class="tx"><span class="nm">' + esc(s.conta) + '</span><span class="sub mu">' + esc(sub) + '</span></span><span class="v ' + (est !== null && est < 0 ? 'neg' : '') + '">' + (est === null ? (admin() ? 'Informar' : '—') : brl(est)) + '</span></button>';
+    return '<button class="sl" data-sald="' + esc(s.conta) + '">' + ic + '<span class="tx"><span class="nm">' + esc(s.conta) + '</span><span class="sub mu">' + esc(sub) + '</span></span><span class="v ' + (est !== null && est < 0 ? 'neg' : '') + '">' + (est === null ? (admin() ? 'Informar' : '—') : brl(est)) + '</span>' + CHEV + '</button>';
   };
-  return '<section class="hero"><div class="rot">Nas contas para pagar o dia a dia</div><div class="big ' + (disp < 0 ? 'neg' : '') + '">' + brl(disp) + '</div>' +
-    '<div class="lin">Contas do Artur em aberto até o fim do mês, fora o cartão: <b>' + brl(saiConta) + '</b></div>' +
-    '<div class="sobra"><span>Depois de pagar, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b></div>' + botaoExtrato('Atualiza o saldo e marca as contas pagas') + '</section>' +
+  return '<section class="hero"><button class="hb" data-det="sobra"><span class="rot">Nas contas para pagar o dia a dia' + CHEV + '</span><span class="big ' + (disp < 0 ? 'neg' : '') + '" data-n="' + disp + '">' + brl(disp) + '</span></button>' +
+    '<div class="chips"><button class="chip" data-det="contasArtur">Contas do Artur em aberto: <b>' + brl(saiConta) + '</b></button></div>' +
+    '<button class="sobra" data-det="sobra"><span>Depois de pagar, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>' + botaoExtrato('Atualiza o saldo e marca as contas pagas') + '</section>' +
     '<div class="sec"><span>Contas correntes</span></div><div class="box">' + pag.map(linhaS).join('') + '</div>' +
     (res.length ? '<div class="sec"><span>Reserva</span><span class="ct">' + brl(res.reduce((a, s) => a + (saldoEstimado(s) || 0), 0)) + '</span></div><div class="box">' + res.map(linhaS).join('') + '</div>' : '') +
-    '<p class="mu" style="font-size:.84rem;margin:14px 8px">O saldo parte do último extrato e desconta o que foi marcado como pago depois dele.' + (admin() ? ' Toque numa conta para atualizar o saldo.' : '') + '</p>';
+    '<p class="mu" style="font-size:.84rem;margin:14px 8px">O saldo parte do último extrato e desconta o que foi marcado como pago depois dele.' + ' Toque numa conta para ver a conta de como chegou no valor' + (admin() ? ' ou informar o saldo novo' : '') + '.</p>';
 }
 
 function telaFixas() {
@@ -250,9 +253,9 @@ function telaFixas() {
     else if (c.pix_tipo) sub.push('<span class="tag am">falta a chave Pix</span>');
     const como = c.como_pagar || (c.pix_chave ? '' : ({ pix: 'Pix', boleto: 'Boleto', debito: 'Débito automático', cartao: 'No cartão' }[c.forma] || ''));
     if (como) sub.push('<span>' + esc(como) + '</span>');
-    return '<button class="it fx" data-conta="' + c.id + '" style="width:100%;text-align:left"><span class="dt" aria-hidden="true"><b>' + (c.dia_txt && /fim/i.test(c.dia_txt) ? 'fim' : (c.dia || '—')) + '</b></span><span class="tx"><span class="nm">' + esc(c.nome) + '</span><span class="sub">' + sub.join('') + '</span></span><span class="dir"><span class="v">' + (c.valor === null ? 'varia' : brl(c.valor)) + '</span>' + (c.variavel && c.valor !== null ? '<span class="mu" style="font-size:.74rem">média</span>' : '') + '</span></button>';
+    return '<button class="it fx" data-conta="' + c.id + '" style="width:100%;text-align:left"><span class="dt" aria-hidden="true"><b>' + (c.dia_txt && /fim/i.test(c.dia_txt) ? 'fim' : (c.dia || '—')) + '</b></span><span class="tx"><span class="nm">' + esc(c.nome) + '</span><span class="sub">' + sub.join('') + '</span></span><span class="dir"><span class="v">' + (c.valor === null ? 'varia' : brl(c.valor)) + '</span>' + (c.variavel && c.valor !== null ? '<span class="mu" style="font-size:.74rem">média</span>' : '') + '</span>' + CHEV + '</button>';
   };
-  return '<div class="sec" style="margin-top:12px"><span>Contas que se repetem todo mês</span><span class="ct">' + brl(tot) + '</span></div>' + seg +
+  return '<button class="hero hb hfx" data-det="fixas"><span class="rot">Contas que se repetem todo mês' + CHEV + '</span><span class="big sm" data-n="' + tot + '">' + brl(tot) + '</span><span class="lin">' + plural(cs.length, 'conta', 'contas') + (FILTRO === 'minhas' ? ' suas' : ' da casa') + ' · toque para ver por pessoa e por forma de pagar</span></button>' + seg +
     (cs.length ? (() => {
       const qs = [...new Set(cs.map(c => c.quem))].sort((x, y) => (y === eu()?.quem) - (x === eu()?.quem) || String(x).localeCompare(String(y)));
       if (FILTRO !== 'todas' || qs.length < 2) return '<div class="box">' + cs.map(lin).join('') + '</div>';
@@ -280,15 +283,15 @@ function telaMais() {
 // ---------- ligações ----------
 function ligar() {
   const m = $('#main');
+  ligarToques(m, false);
   m.querySelectorAll('[data-abre]').forEach(b => b.onclick = () => abrirConta(b.dataset.abre));
   m.querySelectorAll('[data-paga]').forEach(b => b.onclick = ev => { ev.stopPropagation(); if (PIX_VOLTA && PIX_VOLTA.id === b.dataset.paga) { PIX_VOLTA = null; ls.set('pix_volta', null); } pagarRapido(b.dataset.paga, b); });
   m.querySelectorAll('[data-semchave]').forEach(b => b.onclick = ev => { ev.stopPropagation(); editarFixa(b.dataset.semchave); });
   const vn = $('#vNao'); if (vn) vn.onclick = () => { PIX_VOLTA = null; ls.set('pix_volta', null); trocar(render); };
-  if (VIEW === 'resumo') ligarResumo(m);
+  if (VIEW === 'resumo') { ligarResumo(m); ligarGrafico(m); }
   m.querySelectorAll('[data-pix]').forEach(b => b.onclick = ev => { ev.stopPropagation(); copiarPixDe(b.dataset.pix, b); });
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { FILTRO = b.dataset.f; ls.set('filtro', FILTRO); trocar(render); });
   m.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
-  m.querySelectorAll('[data-saldo]').forEach(b => b.onclick = () => admin() && editarSaldo(b.dataset.saldo));
   m.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => editarFixa(b.dataset.conta));
   const nf = $('#novaFixa'); if (nf) nf.onclick = () => editarFixa(null);
   const tg = $('#tgSaldo'); if (tg) tg.onclick = async () => { const v = !S.config?.thassia_ve_saldo; S.config = { ...(S.config || {}), thassia_ve_saldo: v }; render(); try { await api('config_salvar', { config: { thassia_ve_saldo: v } }); toast(v ? 'A Thassia agora vê o saldo.' : 'O saldo ficou só para você.'); } catch (e) { toast('Não consegui salvar: ' + e.message); carregar(); } };
@@ -375,17 +378,21 @@ async function esvaziar() {
 let FOLHA = null;
 function folha(html, aoAbrir) {
   const s = $('#sheet');
-  s.innerHTML = '<div class="grab" aria-hidden="true"></div>' + html;
+  if (!ABRINDO && !FOLHA) { PILHA = []; CUR = null; }
+  else if (!ABRINDO) CUR = null;
+  s.innerHTML = '<div class="grab" aria-hidden="true"></div>' + (PILHA.length ? '<button class="shb" id="shVolta"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Voltar</button>' : '') + html;
   s.classList.add('on'); $('#sheetBg').classList.add('on');
   if (!FOLHA) history.pushState({ f: 1 }, '');
   FOLHA = s; s.scrollTop = 0;
   aoAbrir && aoAbrir(s);
+  ligarToques(s, true);
+  const sv = s.querySelector('#shVolta'); if (sv) sv.onclick = voltarFolha;
   setTimeout(() => { const f = s.querySelector('[autofocus]'); if (f) f.focus(); else s.querySelector('h2')?.setAttribute('tabindex', '-1'), s.querySelector('h2')?.focus({ preventScroll: true }); }, 60);
   return s;
 }
 function fecharFolha(volta) {
   if (!FOLHA) return false;
-  $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); FOLHA = null;
+  $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); FOLHA = null; PILHA = []; CUR = null;
   if (volta) { VOLTANDO = true; history.back(); }
   return true;
 }
@@ -551,8 +558,10 @@ async function historico() {
       const d = x.detalhe || {};
       const nm = d.nome || d.conta || '';
       const dt = new Date(x.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      return '<div class="log"><b>' + esc(x.por) + '</b> ' + esc(ACAO_TX[x.acao] || x.acao) + (nm ? ' <b>' + esc(nm) + '</b>' : '') + '<div class="mu">' + esc(dt) + '</div></div>';
+      const abre = d.id && acharL(d.id);
+      return '<' + (abre ? 'button data-lanc="' + esc(d.id) + '"' : 'div') + ' class="log' + (abre ? ' tq' : '') + '"><span class="tx"><b>' + esc(x.por) + '</b> ' + esc(ACAO_TX[x.acao] || x.acao) + (nm ? ' <b>' + esc(nm) + '</b>' : '') + '<span class="mu">' + esc(dt) + '</span></span>' + (abre ? CHEV : '') + '</' + (abre ? 'button' : 'div') + '>';
     }).join('') || '<div class="log mu">Nada mudou ainda pelo app.</div>';
+    ligarToques(el, false);
   } catch (e) { const el = $('#hist'); if (el) el.innerHTML = '<div class="log mu">Não consegui carregar agora.</div>'; }
 }
 
@@ -684,13 +693,16 @@ function graficoFluxo(mov, falta) {
   const lo = ticks[0], hi = ticks[ticks.length - 1];
   const ml = Math.max(...ticks.map(t => brlK(t).length)) * 6.4 + 8, mr = 10, mt = 24, mb = 22;
   const x = d => ml + (d - 1) / (ult - 1) * (W - ml - mr), y = v => mt + (hi - v) / (hi - lo || 1) * (H - mt - mb);
+  GF = { pts, W, H, ml, mr, mt, mb, ult, x, y, corte };
   const step = (arr, k) => { let s = '', prev = null; arr.forEach(p => { if (p[k] === null) return; if (prev === null) s += 'M' + x(p.d).toFixed(1) + ' ' + y(p[k]).toFixed(1); else s += 'H' + x(p.d).toFixed(1) + 'V' + y(p[k]).toFixed(1); prev = p; }); return s; };
   let g = '';
   ticks.forEach(t => { g += '<line class="' + (t === 0 ? 'zero' : 'grid') + '" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '"/><text class="yt" x="' + (ml - 6) + '" y="' + (y(t) + 4).toFixed(1) + '">' + esc(brlK(t)) + '</text>'; });
   [1, 8, 15, 22, ult].forEach((d, i, a) => { g += '<text class="xt" x="' + x(d).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === a.length - 1 ? 'end' : 'middle') + '">' + String(d).padStart(2, '0') + '/' + MES.slice(5, 7) + '</text>'; });
   const negs = pts.filter(p => p.proj !== null && p.proj < 0);
   if (negs.length) { let a = 'M' + x(negs[0].d).toFixed(1) + ' ' + y(0).toFixed(1); negs.forEach(p => { a += 'V' + y(p.proj).toFixed(1) + 'H' + x(Math.min(p.d + 1, ult)).toFixed(1); }); a += 'V' + y(0).toFixed(1) + 'Z'; g += '<path class="risco" d="' + a + '"/>'; }
-  g += '<path class="proj" d="' + step(pts, 'proj') + '"/><path class="real" d="' + step(pts, 'real') + '"/>';
+  const sr = step(pts, 'real');
+  if (sr && corte > 0) g += '<path class="area" d="' + sr + 'V' + y(Math.max(lo, Math.min(hi, 0))).toFixed(1) + 'H' + x(1).toFixed(1) + 'Z"/>';
+  g += '<path class="proj" d="' + step(pts, 'proj') + '"/><path class="real" d="' + sr + '"/>';
   const fim = pts[pts.length - 1].proj ?? pts[pts.length - 1].real;
   if (corte > 0) {
     const pr = pts[corte - 1];
@@ -701,8 +713,10 @@ function graficoFluxo(mov, falta) {
     g += '<circle class="ptf" cx="' + x(ult).toFixed(1) + '" cy="' + y(fim).toFixed(1) + '" r="4"/>';
     g += '<text class="lb b' + (fim < 0 ? ' neg' : '') + '" x="' + x(ult).toFixed(1) + '" y="' + (y(fim) + (fim < 0 ? 18 : -10)).toFixed(1) + '" text-anchor="end">' + ult + '/' + MES.slice(5, 7) + ' ' + esc(brl(fim)) + '</text>';
   }
-  return '<svg class="graf" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Resultado acumulado de ' + esc(nomeMesCurto(MES)) + ' por dia: ' + (corte ? 'hoje ' + brl(pts[corte - 1].real) + ', ' : '') + 'fecha o mês em ' + brl(fim) + '">' + g + '</svg>' +
-    '<div class="leg"><span><i></i>Até agora</span><span><i class="tr"></i>Com as contas que faltam</span></div>';
+  g += '<g class="scrub" style="display:none"><line y1="' + mt + '" y2="' + (H - mb) + '"/><circle r="5"/><rect y="0" height="20" rx="6"/><text y="14"></text></g>';
+  g += '<rect class="hit" x="0" y="0" width="' + W + '" height="' + H + '"/>';
+  return '<svg class="graf" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Resultado acumulado de ' + esc(nomeMesCurto(MES)) + ' por dia: ' + (corte ? 'hoje ' + brl(pts[corte - 1].real) + ', ' : '') + 'fecha o mês em ' + brl(fim) + '. Toque num dia para ver os movimentos.">' + g + '</svg>' +
+    '<div class="leg"><span><i></i>Até agora</span><span><i class="tr"></i>Com as contas que faltam</span><span class="lgd">Toque num dia para ver o que entrou e saiu</span></div>';
 }
 
 function barras(rows, tot, cls) {
@@ -726,40 +740,41 @@ function telaResumo() {
   const nm = nomeMesCurto(MES);
   let h = '';
   // frase com a resposta
-  if (mov.length) h += '<section class="hero rz"><p class="frase">Em ' + esc(nm) + ' entraram <b class="num">' + brl(ent) + '</b> e saíram <b class="num">' + brl(sai) + '</b>. ' +
-    (MES < mesDe(hoje()) ? 'O mês fechou em <b class="num ' + (saldoMes < 0 ? 'neg' : 'pos') + '">' + brl(saldoMes) + '</b>.' : fTot ? 'Pagando o que ainda falta, o mês fecha em <b class="num ' + (fecha < 0 ? 'neg' : 'pos') + '">' + brl(fecha) + '</b>, sem contar novos cachês.' : 'Sem contas em aberto, o mês está em <b class="num ' + (saldoMes < 0 ? 'neg' : 'pos') + '">' + brl(saldoMes) + '</b>.') + '</p>' +
+  const nl = (v, a, cls) => '<button class="nl num ' + (cls || '') + '" ' + a + '>' + brl(v) + '</button>';
+  if (mov.length) h += '<section class="hero rz"><p class="frase">Em ' + esc(nm) + ' entraram ' + nl(ent, 'data-tipo="Entrada"', 'pos') + ' e saíram ' + nl(sai, 'data-tipo="Saída"') + '. ' +
+    (MES < mesDe(hoje()) ? 'O mês fechou em ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.' : fTot ? 'Pagando o que ainda falta, o mês fecha em ' + nl(fecha, 'data-det="fecha"', fecha < 0 ? 'neg' : 'pos') + ', sem contar novos cachês.' : 'Sem contas em aberto, o mês está em ' + nl(saldoMes, 'data-det="fecha"', saldoMes < 0 ? 'neg' : 'pos') + '.') + '</p>' +
     '<p class="mu cob">Movimentos até ' + ddmm(ultData) + (cob ? ' · ' + esc(cob) : '') + '</p></section>';
   else h += '<section class="hero rz"><p class="frase">Ainda não há movimentos de ' + esc(nm) + ' no app.</p><p class="mu cob">Eles entram quando os extratos chegam, ou toque em <b>+ Movimento</b>.</p></section>';
   // números-chave
   h += '<div class="kp">' +
-    '<div class="k hi"><span>' + (MES < mesDe(hoje()) ? 'Fechou o mês em' : 'Fecha o mês em') + '</span><b class="' + (fecha < 0 ? 'neg' : '') + '">' + brl(fecha) + '</b><small>Saldo do mês menos o que falta</small></div>' +
-    '<div class="k"><span>Saldo do mês até agora</span><b class="' + (saldoMes < 0 ? 'neg' : '') + '">' + brl(saldoMes) + '</b><small>Entradas menos saídas</small></div>' +
-    '<button class="k" data-ir="pagar"><span>Falta pagar</span><b class="am">' + brl(fTot) + '</b><small>' + plural(falta.length, 'conta do Artur', 'contas do Artur') + ', fora o cartão</small></button>' +
-    '<button class="k" data-ir="pagar"><span>Sem comprovante</span><b>' + brl(soma(conf, l => l.valor)) + '</b><small>' + (conf.length ? 'Conferir ' + plural(conf.length, 'conta', 'contas') : 'Nada para conferir') + '</small></button>' +
+    '<button class="k hi" data-det="fecha"><span>' + (MES < mesDe(hoje()) ? 'Fechou o mês em' : 'Fecha o mês em') + '</span><b class="' + (fecha < 0 ? 'neg' : '') + '" data-n="' + fecha + '">' + brl(fecha) + '</b><small>Saldo do mês menos o que falta · toque para ver a conta</small></button>' +
+    '<button class="k" data-det="fecha"><span>Saldo do mês até agora</span><b class="' + (saldoMes < 0 ? 'neg' : '') + '">' + brl(saldoMes) + '</b><small>Entradas menos saídas</small></button>' +
+    '<button class="k" data-det="faltaArtur"><span>Falta pagar</span><b class="am">' + brl(fTot) + '</b><small>' + plural(falta.length, 'conta do Artur', 'contas do Artur') + ', fora o cartão</small></button>' +
+    '<button class="k" data-det="conferir"><span>Sem comprovante</span><b>' + brl(soma(conf, l => l.valor)) + '</b><small>' + (conf.length ? 'Conferir ' + plural(conf.length, 'conta', 'contas') : 'Nada para conferir') + '</small></button>' +
     '</div>';
   // dinheiro de verdade no fim do mês (saldos das contas menos o que ainda vai sair)
   if (S?.saldos && MES === mesDe(hoje())) {
     const disp = S.saldos.filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
     const fim = disp - fTot;
-    h += '<button class="sobra rz31" data-ir="saldo"><span>Dinheiro nas contas no dia ' + new Date(Date.UTC(+MES.slice(0, 4), +MES.slice(5, 7), 0)).getUTCDate() + ', depois de pagar tudo</span><b class="' + (fim < 0 ? 'neg' : '') + '">' + brl(fim) + '</b><small>' + brl(disp) + ' hoje nas contas menos ' + brl(fTot) + ' que falta</small></button>';
+    h += '<button class="sobra rz31" data-det="sobra"><span>Dinheiro nas contas no dia ' + new Date(Date.UTC(+MES.slice(0, 4), +MES.slice(5, 7), 0)).getUTCDate() + ', depois de pagar tudo</span><b class="' + (fim < 0 ? 'neg' : '') + '">' + brl(fim) + '</b><small>' + brl(disp) + ' hoje nas contas menos ' + brl(fTot) + ' que falta</small></button>';
   }
   // fluxo
-  if (mov.length) h += '<div class="sec"><span>Como o mês deve fechar</span></div><div class="box pad">' + graficoFluxo(mov, falta) + '</div>';
+  if (mov.length) h += '<div class="sec"><span>Como o mês deve fechar</span><span class="ct">arraste no gráfico</span></div><div class="box pad">' + graficoFluxo(mov, falta) + '</div>';
   // por categoria
   const tipoMov = mov.filter(m => m.tipo === REL_CAT);
   const totT = soma(tipoMov, m => m.valor);
   const cats = Object.entries(tipoMov.reduce((a, m) => (a[m.categoria || 'Outros'] = (a[m.categoria || 'Outros'] || 0) + Number(m.valor), a), {})).map(([n, v]) => ({ n, v: r2(v) })).sort((a, b) => b.v - a.v);
   h += '<div class="sec"><span>Por categoria</span><span class="ct">' + brl(totT) + '</span></div>' +
     '<div class="seg" role="tablist"><button role="tab" data-rc="Saída" class="' + (REL_CAT === 'Saída' ? 'on' : '') + '" aria-selected="' + (REL_CAT === 'Saída') + '">Saídas</button><button role="tab" data-rc="Entrada" class="' + (REL_CAT === 'Entrada' ? 'on' : '') + '" aria-selected="' + (REL_CAT === 'Entrada') + '">Entradas</button></div>' +
-    '<div class="box pad">' + (cats.length ? barras(cats, totT, REL_CAT === 'Entrada' ? 'ok' : '') : '<p class="mu" style="margin:0">Nada neste mês.</p>') + '</div>';
+    '<div class="box pad">' + (cats.length ? barrasT(cats.map(c => ({ ...c, a: 'data-cat="' + esc(c.n) + '" data-ct="' + REL_CAT + '"' })), totT, REL_CAT === 'Entrada' ? 'ok' : '') : '<p class="mu" style="margin:0">Nada neste mês.</p>') + '</div>';
   // limites
   const lim = (REL.rel?.limites || []).map(l => { const g = soma(mov.filter(m => m.tipo === 'Saída' && m.categoria === l.categoria), m => m.valor); return { ...l, gasto: r2(g), pct: Math.round(g / (Number(l.limite) || 1) * 100) }; }).sort((a, b) => b.pct - a.pct);
   if (lim.length) {
     const passou = lim.filter(l => l.pct >= 100);
-    h += '<div class="sec"><span>Limites do mês</span><span class="ct">' + (passou.length ? '<b class="neg">' + plural(passou.length, 'passou', 'passaram') + '</b>' : 'tudo dentro') + '</span></div><button class="box pad lim" id="edLim" aria-label="Limites do mês, toque para mudar os valores">' +
+    h += '<div class="sec"><span>Limites do mês</span><span class="ct">' + (passou.length ? '<b class="neg">' + plural(passou.length, 'passou', 'passaram') + '</b>' : 'tudo dentro') + '</span></div><div class="box lim">' +
       lim.map(l => { const st = l.pct >= 100 ? ['rd', 'passou do limite'] : l.pct >= 80 ? ['am', 'atenção'] : null;
-        return '<div class="lr"><div class="lt"><b>' + esc(l.categoria) + (st ? ' <span class="tag ' + st[0] + '">' + st[1] + '</span>' : '') + '</b><span class="num">' + brl(l.gasto) + ' de ' + brl(l.limite) + ' · ' + l.pct + '%</span></div><div class="ltk"><i class="' + (st ? st[0] : '') + '" style="width:' + Math.min(100, l.pct) + '%"></i></div></div>'; }).join('') +
-      '<span class="mu dica">Toque para mudar os limites</span></button>';
+        return '<button class="lr tq" data-cat="' + esc(l.categoria) + '" data-ct="Saída"><div class="lt"><b>' + esc(l.categoria) + (st ? ' <span class="tag ' + st[0] + '">' + st[1] + '</span>' : '') + '</b><span class="num">' + brl(l.gasto) + ' de ' + brl(l.limite) + ' · ' + l.pct + '%</span></div><div class="ltk"><i class="' + (st ? st[0] : '') + '" style="--w:' + Math.min(100, l.pct) + '%"></i></div></button>'; }).join('') +
+      '<button class="mais-l" id="edLim">Mudar todos os limites</button></div>';
   }
   // comparativo com o mês anterior
   if (movA.length && mov.length) {
@@ -771,7 +786,7 @@ function telaResumo() {
     const aCob = REL.rel?.mov_cobertura?.[prev];
     h += '<div class="sec"><span>' + esc(nomeMesCurto(prev)) + ' × ' + esc(nm) + '</span></div><div class="box pad">' +
       '<p class="frase sm">Saídas: <b class="num">' + brl(tA) + '</b> em ' + esc(nomeMesCurto(prev)) + ' inteiro, <b class="num">' + brl(tB) + '</b> em ' + esc(nm) + (MES === mesDe(hoje()) ? ' até agora' : '') + '.</p>' +
-      '<div class="cmp">' + rows.map(r => '<div class="cr"><span class="cbn">' + esc(r.c) + '</span><span class="cbars"><span class="cl"><i class="a" style="width:' + Math.max(1, r.a / mx * 100).toFixed(1) + '%"></i><em>' + (r.a ? brl(r.a) : '—') + '</em></span><span class="cl"><i style="width:' + Math.max(1, r.b / mx * 100).toFixed(1) + '%"></i><em>' + (r.b ? brl(r.b) : '—') + '</em></span></span></div>').join('') + '</div>' +
+      '<div class="cmp">' + rows.map(r => '<button class="cr tq" data-cat="' + esc(r.c) + '" data-ct="Saída"><span class="cbn">' + esc(r.c) + '</span><span class="cbars"><span class="cl"><i class="a" style="width:' + Math.max(1, r.a / mx * 100).toFixed(1) + '%"></i><em>' + (r.a ? brl(r.a) : '—') + '</em></span><span class="cl"><i style="width:' + Math.max(1, r.b / mx * 100).toFixed(1) + '%"></i><em>' + (r.b ? brl(r.b) : '—') + '</em></span></span></button>').join('') + '</div>' +
       '<div class="leg"><span><i class="sq a"></i>' + esc(nomeMesCurto(prev)) + '</span><span><i class="sq"></i>' + esc(nm) + '</span></div>' +
       (aCob ? '<p class="mu nota">' + esc(nomeMesCurto(prev)[0].toUpperCase() + nomeMesCurto(prev).slice(1)) + ': ' + esc(aCob) + '.</p>' : '') + '</div>';
   }
@@ -779,7 +794,7 @@ function telaResumo() {
   if (mov.length) {
     const bs = Object.entries(mov.reduce((a, m) => { const b = bancoDe(m.meio); a[b] = a[b] || { e: 0, s: 0 }; a[b][m.tipo === 'Entrada' ? 'e' : 's'] += Number(m.valor); return a; }, {})).sort((x, y) => y[1].e - x[1].e);
     h += '<div class="sec"><span>Por banco</span></div><div class="box"><div class="tb"><div class="th"><span>Conta</span><span>Entrou</span><span>Saiu</span><span>Saldo</span></div>' +
-      bs.map(([b, v]) => '<div class="tr"><span>' + esc(b) + '</span><span class="pos">' + brl(v.e) + '</span><span>' + brl(v.s) + '</span><span class="' + (v.e - v.s < 0 ? 'neg' : 'pos') + '">' + brl(v.e - v.s) + '</span></div>').join('') + '</div></div>';
+      bs.map(([b, v]) => '<button class="tr tq" data-banco="' + esc(b) + '"><span>' + esc(b) + '</span><span class="pos">' + brl(v.e) + '</span><span>' + brl(v.s) + '</span><span class="' + (v.e - v.s < 0 ? 'neg' : 'pos') + '">' + brl(v.e - v.s) + '</span></button>').join('') + '</div></div>';
   }
   // movimentos
   const lista = mov.filter(m => !REL_MOV || m.tipo === REL_MOV).sort((a, b) => b.data.localeCompare(a.data));
@@ -795,9 +810,9 @@ function telaResumo() {
     h += '<div class="sec"><span>Metas</span></div><div class="box pad">';
     if (tc) {
       const pct = Math.round(tc.parcelas_pagas / tc.parcelas_total * 100);
-      h += '<div class="meta"><div class="lt"><b>Quitar o T-Cross</b><span class="num">' + tc.parcelas_pagas + ' de ' + tc.parcelas_total + ' parcelas</span></div><div class="ltk" role="img" aria-label="' + pct + '% das parcelas pagas"><i style="width:' + pct + '%"></i></div>' +
+      h += '<button class="meta mt" data-det="tcross"><div class="lt"><b>Quitar o T-Cross</b><span class="num">' + tc.parcelas_pagas + ' de ' + tc.parcelas_total + ' parcelas</span></div><div class="ltk" role="img" aria-label="' + pct + '% das parcelas pagas"><i style="width:' + pct + '%"></i></div>' +
         '<div class="kp3"><div><span>Parcela</span><b>' + brl(tc.parcela) + '</b></div><div><span>Quitar hoje' + (tc.simulado_em ? ' (simulação de ' + esc(tc.simulado_em.slice(0, 5)) + ')' : '') + '</span><b>' + brl(tc.quitacao_hoje) + '</b></div><div><span>Desconto de juros</span><b class="pos">' + brl(tc.desconto_quitacao) + '</b></div></div>' +
-        '<p class="mu nota">Termina em ' + esc(tc.termina) + '.</p></div>';
+        '<p class="mu nota">Termina em ' + esc(tc.termina) + '.</p></button>';
     }
     h += metas.map((m, i) => { const p = Math.max(0, Math.min(100, Math.round(m.atual / (m.alvo || 1) * 100)));
       return '<button class="meta mt" data-meta="' + i + '"><div class="lt"><b>' + esc(m.meta) + '</b><span class="num">' + brl(m.atual) + ' de ' + brl(m.alvo) + '</span></div><div class="ltk" role="img" aria-label="' + p + '%"><i style="width:' + p + '%"></i></div><p class="mu nota">' + esc([m.nota, m.prazo ? 'prazo: ' + m.prazo : ''].filter(Boolean).join(' · ')) + '</p></button>'; }).join('');
@@ -1117,6 +1132,247 @@ async function arquivosCompartilhados() {
   } catch (e) { return []; }
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-extrato]'); if (b) abrirExtrato(); });
+
+// ---------- tudo tocável: cada número, gráfico e linha abre o detalhe ----------
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+let PILHA = [], CUR = null, ABRINDO = null;
+function abre(fn) { PILHA = []; CUR = fn; ABRINDO = fn; try { fn(); } finally { ABRINDO = null; } }
+function sub(fn) { if (FOLHA && CUR) PILHA.push(CUR); CUR = fn; ABRINDO = fn; try { fn(); } finally { ABRINDO = null; } }
+function voltarFolha() { const f = PILHA.pop(); if (!f) return fecharFolha(true); CUR = f; ABRINDO = f; try { f(); } finally { ABRINDO = null; } }
+function refazFolha() { if (FOLHA && CUR) { ABRINDO = CUR; try { CUR(); } finally { ABRINDO = null; } } }
+let FECH = new Set(ls.get('fech', []));
+
+// linhas que vão dentro das folhas
+function rowL(l) {
+  const pago = l.status === 'pago', h = hoje();
+  const v = pago ? (l.valor_pago ?? l.valor) : l.valor;
+  const st = pago ? 'paga ' + ddmm(l.pago_em) + (l.pago_de && l.pago_de !== 'Cartão' ? ' · ' + l.pago_de : '') : l.status === 'conferir' ? 'sem comprovante' : l.vencimento < h ? 'venceu ' + quando(l.vencimento) : l.vencimento === h ? 'vence hoje' : quando(l.vencimento);
+  const cls = pago ? 'ok' : l.status === 'conferir' ? 'am' : l.vencimento < h ? 'rd' : l.vencimento === h ? 'am' : '';
+  return '<button class="dl" data-lanc="' + l.id + '"><span class="dd ' + cls + '" aria-hidden="true">' + Number(l.vencimento.slice(8, 10)) + '</span><span class="tx"><span class="nm">' + esc(l.nome) + '</span><span class="sub"><span class="' + (cls ? 'tx-' + cls : '') + '">' + esc(st) + '</span>' + (l.quem && FILTRO === 'todas' ? '<span>' + esc(l.quem) + '</span>' : '') + '</span></span><span class="v' + (pago ? ' pg' : '') + '">' + brl(v) + '</span>' + CHEV + '</button>';
+}
+function rowM(m) {
+  return '<button class="dl" data-movd="' + m.id + '"><span class="dd" aria-hidden="true">' + Number(m.data.slice(8, 10)) + '</span><span class="tx"><span class="nm">' + esc(m.descricao || 'Sem descrição') + '</span><span class="sub"><span>' + esc(m.categoria || 'Outros') + '</span>' + (m.meio ? '<span>' + esc(m.meio) + '</span>' : '') + '</span></span><span class="v ' + (m.tipo === 'Entrada' ? 'pos' : '') + '">' + (m.tipo === 'Entrada' ? '+ ' : '− ') + brl(m.valor) + '</span>' + CHEV + '</button>';
+}
+function lista(itens, fn, vazio) { return '<div class="box dlb">' + (itens.length ? itens.map(fn).join('') : '<div class="vazio">' + esc(vazio || 'Nada aqui.') + '</div>') + '</div>'; }
+// barras que se tocam: rows = [{n, v, a: 'data-cat="x"', s: 'texto pequeno'}]
+function barrasT(rows, tot, cls) {
+  const mx = Math.max(1, ...rows.map(r => r.v));
+  return '<div class="cb">' + rows.map((r, i) => {
+    const w = Math.max(1.5, r.v / mx * 100).toFixed(1);
+    const tag = r.a ? 'button' : 'div';
+    return '<' + tag + ' class="cbr' + (r.a ? ' tq' : '') + '" ' + (r.a || '') + ' style="--i:' + i + '"><span class="cbn">' + esc(r.n) + '</span><span class="cbt"><i class="' + (cls || '') + '" style="--w:' + w + '%"></i></span><span class="cbv">' + brl(r.v) + (r.s ? '<small>' + esc(r.s) + '</small>' : tot ? '<small>' + Math.round(r.v / tot * 100) + '%</small>' : '') + '</span></' + tag + '>';
+  }).join('') + '</div>';
+}
+// conta de chegar: linhas com sinal e o resultado
+function eqConta(linhas, rot, v) {
+  return '<div class="box eq">' + linhas.map(x => '<' + (x.a ? 'button' : 'div') + ' class="eql' + (x.a ? ' tq' : '') + '" ' + (x.a || '') + '><span>' + esc(x.n) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</span><b class="num ' + (x.cls || '') + '">' + x.v + '</b>' + (x.a ? CHEV : '') + '</' + (x.a ? 'button' : 'div') + '>').join('') +
+    '<div class="eql tot"><span>' + esc(rot) + '</span><b class="num ' + (v < 0 ? 'neg' : '') + '">' + brl(v) + '</b></div></div>';
+}
+function cab(tit, meta, v, cls) { return '<h2 id="shT">' + esc(tit) + '</h2>' + (meta ? '<p class="meta">' + meta + '</p>' : '') + (v !== undefined ? '<div class="bigv ' + (cls || '') + '">' + brl(v) + '</div>' : ''); }
+const secF = (t, d) => '<div class="sec sf"><span>' + esc(t) + '</span>' + (d ? '<span class="ct">' + d + '</span>' : '') + '</div>';
+
+// ---------- detalhes da tela Pagar ----------
+const FORMAS = l => ehCartao(l) ? 'No cartão' : ehDebito(l) ? 'Débito automático' : /boleto/i.test(l.forma || '') ? 'Boleto' : (pixDe(l) || /pix/i.test(l.forma || '')) ? 'Pix' : 'Outro jeito';
+function porChave(itens, k, val) { const o = {}; itens.forEach(x => { const c = k(x); o[c] = (o[c] || 0) + Number(val(x) || 0); }); return Object.entries(o).map(([n, v]) => ({ n, v: r2(v) })).sort((a, b) => b.v - a.v); }
+function abertosVis() { return itensVisiveis().filter(l => l.status === 'aberto').sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.nome.localeCompare(b.nome)); }
+function pagasVis() { return itensVisiveis().filter(l => l.status === 'pago' && l.mes === MES).sort((a, b) => (b.pago_em || '').localeCompare(a.pago_em || '')); }
+const DET = {
+  falta() {
+    const ab = abertosVis(), tot = soma(ab, l => l.valor), h = hoje();
+    const atr = ab.filter(l => l.vencimento < h), sv = ab.filter(l => l.valor === null || l.valor === undefined);
+    let x = cab('Falta pagar', plural(ab.length, 'conta', 'contas') + ' em aberto' + (atr.length ? ' · <b class="neg">' + plural(atr.length, 'atrasada', 'atrasadas') + '</b>' : '') + (sv.length ? ' · ' + plural(sv.length, 'sem valor', 'sem valor') : ''), tot);
+    const pq = porChave(ab, l => l.quem, l => l.valor);
+    if (pq.length > 1) x += secF('Por pessoa') + '<div class="box pad">' + barrasT(pq.map(r => ({ ...r, a: 'data-pq="' + esc(r.n) + '"' })), tot) + '</div>';
+    const pf = porChave(ab, FORMAS, l => l.valor);
+    if (pf.length > 1) x += secF('Como vai ser pago') + '<div class="box pad">' + barrasT(pf, tot) + '</div>';
+    x += secF('Por vencimento', brl(tot)) + lista(ab, rowL, 'Nenhuma conta em aberto.');
+    folha(x);
+  },
+  pagas() {
+    const pa = pagasVis(), tot = soma(pa, l => l.valor_pago ?? l.valor);
+    let x = cab('Pagas em ' + nomeMes(MES), plural(pa.length, 'conta paga', 'contas pagas'), tot);
+    const pd = porChave(pa, l => l.pago_de || 'Sem conta marcada', l => l.valor_pago ?? l.valor);
+    if (pd.length) x += secF('Saiu de qual conta') + '<div class="box pad">' + barrasT(pd, tot) + '</div>';
+    x += secF('Da mais recente para a mais antiga') + lista(pa, rowL, 'Nada pago ainda neste mês.');
+    folha(x);
+  },
+  sobra() {
+    const h = hoje(), pag = (S.saldos || []).filter(s => s.pagavel && s.saldo !== null);
+    const disp = pag.reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
+    const fa = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === mesDe(h) || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    const sai = soma(fa, l => l.valor);
+    let x = cab('Quanto sobra', 'Saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda vão sair delas neste mês. O cartão fica para a fatura.', disp - sai, disp - sai < 0 ? 'neg' : '');
+    x += eqConta([...pag.map(s => ({ n: s.conta, s: 'extrato de ' + ddmm(s.data), v: brl(saldoEstimado(s)), cls: saldoEstimado(s) < 0 ? 'neg' : '', a: 'data-sald="' + esc(s.conta) + '"' })), { n: 'Contas do Artur em aberto', s: plural(fa.length, 'conta', 'contas'), v: '− ' + brl(sai), a: 'data-det="contasArtur"' }], 'Sobra', disp - sai);
+    if (admin()) x += botaoExtrato('Atualiza o saldo e marca as contas pagas');
+    folha(x);
+  },
+  contasArtur() {
+    const fa = faltaArturHoje(), tot = soma(fa, l => l.valor);
+    folha(cab('Contas do Artur em aberto', 'Até o fim do mês, fora o que vai no cartão.', tot) + lista(fa, rowL, 'Nenhuma conta em aberto.'));
+  },
+  fixas() {
+    const cs = (S.contas || []), tot = soma(cs, c => c.valor);
+    let x = cab('Contas fixas', plural(cs.length, 'conta que se repete', 'contas que se repetem') + ' todo mês', tot);
+    const pq = porChave(cs, c => c.quem, c => c.valor);
+    if (pq.length > 1) x += secF('Por pessoa') + '<div class="box pad">' + barrasT(pq, tot) + '</div>';
+    const pf = porChave(cs, c => ({ pix: 'Pix', boleto: 'Boleto', debito: 'Débito automático', cartao: 'No cartão' }[c.forma] || 'Outro jeito'), c => c.valor);
+    x += secF('Como são pagas') + '<div class="box pad">' + barrasT(pf, tot) + '</div>';
+    const pc = porChave(cs.filter(c => c.categoria), c => c.categoria, c => c.valor);
+    if (pc.length > 1) x += secF('Por categoria') + '<div class="box pad">' + barrasT(pc, tot) + '</div>';
+    folha(x);
+  },
+  // ---------- Resumo ----------
+  fecha() {
+    const mov = movMes(), ent = soma(mov.filter(m => m.tipo === 'Entrada'), m => m.valor), sai = soma(mov.filter(m => m.tipo === 'Saída'), m => m.valor);
+    const fa = faltaArtur(), ft = soma(fa, l => l.valor), passou = MES < mesDe(hoje());
+    folha(cab(passou ? 'Como o mês fechou' : 'Como o mês deve fechar', passou ? '' : 'Sem contar cachês que ainda vão entrar.') +
+      eqConta([{ n: 'Entradas', s: plural(mov.filter(m => m.tipo === 'Entrada').length, 'lançamento', 'lançamentos'), v: '+ ' + brl(ent), cls: 'pos', a: 'data-tipo="Entrada"' },
+        { n: 'Saídas', s: plural(mov.filter(m => m.tipo === 'Saída').length, 'lançamento', 'lançamentos'), v: '− ' + brl(sai), a: 'data-tipo="Saída"' },
+        ...(passou ? [] : [{ n: 'Contas do Artur que faltam', s: plural(fa.length, 'conta', 'contas') + ', fora o cartão', v: '− ' + brl(ft), a: 'data-det="faltaArtur"' }])], passou ? 'Fechou em' : 'Fecha em', ent - sai - (passou ? 0 : ft)));
+  },
+  faltaArtur() { const fa = faltaArtur(); folha(cab('Falta pagar', 'Contas do Artur em aberto, fora o cartão.', soma(fa, l => l.valor)) + lista(fa, rowL, 'Nada em aberto.')); },
+  conferir() { const cf = (S?.lanc || []).filter(l => !l.apagado && l.status === 'conferir'); folha(cab('Sem comprovante', 'Contas de meses passados que não sei se foram pagas. Toque para marcar.', soma(cf, l => l.valor)) + lista(cf, rowL, 'Nada para conferir.')); },
+  tcross() {
+    const tc = REL?.rel?.tcross; if (!tc) return;
+    const falta = tc.parcelas_total - tc.parcelas_pagas;
+    folha(cab('Quitar o T-Cross', tc.parcelas_pagas + ' de ' + tc.parcelas_total + ' parcelas pagas · termina em ' + esc(tc.termina)) +
+      eqConta([{ n: 'Parcelas que faltam', s: plural(falta, 'parcela', 'parcelas') + ' de ' + brl(tc.parcela), v: brl(falta * tc.parcela) }, { n: 'Desconto de juros', v: '− ' + brl(tc.desconto_quitacao), cls: 'pos' }], 'Quitar hoje' + (tc.simulado_em ? ' (simulação de ' + tc.simulado_em.slice(0, 5) + ')' : ''), tc.quitacao_hoje));
+  },
+};
+function faltaArturHoje() { const h = hoje(); return (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === mesDe(h) || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento)); }
+const movMes = () => (REL?.mov || []).filter(m => mesDe(m.data) === MES);
+
+function detSaldo(conta) {
+  const s0 = (S.saldos || []).find(s => s.conta === conta); if (!s0) return;
+  const est = saldoEstimado(s0), pd = pagosDepoisDe(s0);
+  let x = cab(conta, s0.saldo === null ? 'Ainda sem saldo informado.' : 'Estimado para hoje', est === null ? undefined : est, est < 0 ? 'neg' : '');
+  if (s0.saldo !== null) x += eqConta([{ n: 'Saldo do extrato', s: ddmm(s0.data) + (s0.fonte ? ' · ' + s0.fonte : ''), v: brl(s0.saldo), cls: s0.saldo < 0 ? 'neg' : '' }, ...pd.map(p => ({ n: p.nome, s: 'pago ' + ddmm(p.pago_em), v: '− ' + brl(p.valor_pago), a: acharL(p.id) ? 'data-lanc="' + p.id + '"' : '' }))], 'Estimado hoje', est);
+  if (!s0.pagavel) x += '<p class="mu nota">Reserva: fica fora da conta de quanto sobra.</p>';
+  if (admin()) x += '<div class="btns"><button class="btn sec2" id="dsAt">Informar saldo</button><button class="btn sec2" data-extrato="1">' + ICO_EXT + 'Extrato</button></div>';
+  folha(x, s => { const b = s.querySelector('#dsAt'); if (b) b.onclick = () => sub(() => editarSaldo(conta)); });
+}
+
+function detTipo(tipo) {
+  const mov = movMes().filter(m => m.tipo === tipo).sort((a, b) => b.data.localeCompare(a.data)), tot = soma(mov, m => m.valor);
+  const cats = porChave(mov, m => m.categoria || 'Outros', m => m.valor);
+  folha(cab(tipo === 'Entrada' ? 'Entradas de ' + nomeMesCurto(MES) : 'Saídas de ' + nomeMesCurto(MES), plural(mov.length, 'lançamento', 'lançamentos'), tot, tipo === 'Entrada' ? 'pos' : '') +
+    (cats.length ? secF('Por categoria') + '<div class="box pad">' + barrasT(cats.map(c => ({ ...c, a: 'data-cat="' + esc(c.n) + '" data-ct="' + tipo + '"' })), tot, tipo === 'Entrada' ? 'ok' : '') + '</div>' : '') +
+    secF('Lançamentos') + lista(mov, rowM, 'Nada neste mês.'));
+}
+function detCat(cat, tipo) {
+  tipo = tipo || 'Saída';
+  const prev = somaMes(MES, -1);
+  const mov = movMes().filter(m => m.tipo === tipo && (m.categoria || 'Outros') === cat).sort((a, b) => b.data.localeCompare(a.data));
+  const ant = (REL?.mov || []).filter(m => mesDe(m.data) === prev && m.tipo === tipo && (m.categoria || 'Outros') === cat);
+  const tot = soma(mov, m => m.valor), tA = soma(ant, m => m.valor), totT = soma(movMes().filter(m => m.tipo === tipo), m => m.valor);
+  let meta = plural(mov.length, 'lançamento', 'lançamentos') + (totT ? ' · ' + Math.round(tot / totT * 100) + '% das ' + (tipo === 'Entrada' ? 'entradas' : 'saídas') : '');
+  if (tA) { const d = tot - tA; meta += '<br>' + esc(nomeMesCurto(prev)) + ' inteiro: ' + brl(tA) + (MES === mesDe(hoje()) ? ' · até agora ' : ' · ') + (d > 0 ? '<b class="' + (tipo === 'Saída' ? 'neg' : 'pos') + '">' + brl(d) + ' a mais</b>' : '<b class="' + (tipo === 'Saída' ? 'pos' : 'neg') + '">' + brl(-d) + ' a menos</b>'); }
+  let x = cab(cat, meta, tot, tipo === 'Entrada' ? 'pos' : '');
+  if (tipo === 'Saída') {
+    const lim = (REL?.rel?.limites || []).find(l => l.categoria === cat);
+    const pct = lim ? Math.round(tot / (Number(lim.limite) || 1) * 100) : 0;
+    const st = lim ? (pct >= 100 ? 'rd' : pct >= 80 ? 'am' : '') : '';
+    x += secF('Limite do mês', lim ? pct + '%' : '') + '<div class="box pad">' +
+      (lim ? '<div class="ltk" role="img" aria-label="' + pct + '% do limite"><i class="' + st + '" style="width:' + Math.min(100, pct) + '%"></i></div><p class="mu nota">' + (pct >= 100 ? 'Passou ' + brl(tot - lim.limite) + ' do limite.' : 'Ainda cabe ' + brl(lim.limite - tot) + ' até o limite.') + '</p>' : '<p class="mu nota" style="margin:0 0 4px">Sem limite para ' + esc(cat) + '. Escreva um valor para acompanhar.</p>') +
+      '<div class="lmr"><label class="f"><span>Limite por mês</span><input id="cLim" inputmode="decimal" value="' + (lim ? valBR(lim.limite) : '') + '" placeholder="0,00"></label><button class="btn" id="cLimOk">Salvar</button></div></div>';
+  }
+  x += secF('Lançamentos de ' + nomeMesCurto(MES), brl(tot)) + lista(mov, rowM, 'Nada nesta categoria neste mês.');
+  folha(x, s => {
+    const b = s.querySelector('#cLimOk'); if (!b) return;
+    b.onclick = async () => {
+      const v = numBR(s.querySelector('#cLim').value);
+      const novo = (REL.rel?.limites || []).filter(l => l.categoria !== cat).map(l => ({ categoria: l.categoria, limite: l.limite }));
+      if (v !== null && v > 0) novo.push({ categoria: cat, limite: v });
+      b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try { await api('rel_salvar', { chave: 'limites', valor: novo }); REL.rel = { ...(REL.rel || {}), limites: novo }; ls.set('rel_' + MES, REL); vib(8); toast(v ? 'Limite de ' + cat + ': ' + brl(v) + '.' : 'Tirei o limite de ' + cat + '.'); render(); refazFolha(); }
+      catch (e) { b.disabled = false; b.textContent = 'Salvar'; toast(e.servidor ? e.message : 'Sem internet. Tente de novo.'); }
+    };
+  });
+}
+function detBanco(b) {
+  const mov = movMes().filter(m => bancoDe(m.meio) === b).sort((x, y) => y.data.localeCompare(x.data));
+  const e = soma(mov.filter(m => m.tipo === 'Entrada'), m => m.valor), s = soma(mov.filter(m => m.tipo === 'Saída'), m => m.valor);
+  folha(cab(b, 'Movimentos de ' + nomeMesCurto(MES)) + eqConta([{ n: 'Entrou', v: '+ ' + brl(e), cls: 'pos' }, { n: 'Saiu', v: '− ' + brl(s) }], 'Saldo do mês', e - s) + secF('Lançamentos') + lista(mov, rowM, 'Nada neste banco.'));
+}
+function detDia(d) {
+  const dia = MES + '-' + String(d).padStart(2, '0');
+  const mov = movMes().filter(m => m.data === dia);
+  const fa = faltaArtur().filter(l => l.vencimento === dia);
+  const p = GF?.pts?.[d - 1];
+  const val = p ? (p.real ?? p.proj) : null;
+  let x = cab(diaSem(dia) + ', ' + ddmm(dia), val !== null ? (p.real !== null ? 'Resultado do mês até este dia' : 'Previsto até este dia, pagando o que falta') : '', val ?? undefined, val < 0 ? 'neg' : '');
+  if (mov.length) x += secF('Movimentos do dia', plural(mov.length, 'lançamento', 'lançamentos')) + lista(mov, rowM);
+  if (fa.length) x += secF('Contas que vencem neste dia', brl(soma(fa, l => l.valor))) + lista(fa, rowL);
+  if (!mov.length && !fa.length) x += '<div class="box vazio">Nenhum movimento nem conta neste dia.</div>';
+  folha(x);
+}
+
+// liga os toques de uma área (tela ou folha)
+function ligarToques(r, emFolha) {
+  const go = emFolha ? sub : abre;
+  r.querySelectorAll('[data-det]').forEach(b => b.onclick = ev => { ev.stopPropagation(); vib(6); const k = b.dataset.det; if (DET[k]) go(() => DET[k]()); });
+  r.querySelectorAll('[data-lanc]').forEach(b => b.onclick = () => { const id = b.dataset.lanc; go(() => abrirConta(id)); });
+  r.querySelectorAll('[data-movd]').forEach(b => b.onclick = () => { const id = b.dataset.movd; const mv = (REL?.mov || []).find(x => x.id === id); if (mv) go(() => editarMov(mv)); });
+  r.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { vib(6); const c = b.dataset.cat, t = b.dataset.ct || (emFolha ? 'Saída' : REL_CAT); go(() => detCat(c, t)); });
+  r.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { vib(6); const t = b.dataset.tipo; go(() => detTipo(t)); });
+  r.querySelectorAll('[data-banco]').forEach(b => b.onclick = () => { vib(6); const k = b.dataset.banco; go(() => detBanco(k)); });
+  r.querySelectorAll('[data-sald]').forEach(b => b.onclick = () => { vib(6); const k = b.dataset.sald; go(() => detSaldo(k)); });
+  r.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const q = b.dataset.pq; fecharFolha(true); FILTRO = 'todas'; ls.set('filtro', FILTRO); render(); setTimeout(() => rolarPara('p-' + slug(q)), 80); });
+  r.querySelectorAll('[data-rola]').forEach(b => b.onclick = ev => { ev.stopPropagation(); vib(6); rolarPara(b.dataset.rola); });
+  r.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
+    const k = b.dataset.tg, box = b.nextElementSibling, ab = FECH.has(k);
+    ab ? FECH.delete(k) : FECH.add(k); ls.set('fech', [...FECH]);
+    b.setAttribute('aria-expanded', String(ab)); box.classList.toggle('fechado', !ab); vib(5);
+  });
+}
+const slug = s => String(s || '').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase();
+function rolarPara(id) {
+  const el = document.getElementById(id) || document.querySelector('[data-ali="' + id + '"]'); if (!el) return;
+  if (el.dataset.tg && FECH.has(el.dataset.tg)) el.click();
+  el.scrollIntoView({ behavior: reduz() ? 'auto' : 'smooth', block: 'start' });
+  el.classList.remove('brilho'); void el.offsetWidth; el.classList.add('brilho');
+}
+
+// números que sobem contando na primeira vez
+function contarNumeros(root) {
+  if (reduz()) return;
+  root.querySelectorAll('[data-n]').forEach(el => {
+    const alvo = Number(el.dataset.n); if (!isFinite(alvo)) return;
+    const fim = el.textContent, t0 = performance.now(), dur = 650;
+    const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = brl(alvo * e); if (k < 1) requestAnimationFrame(passo); else el.textContent = fim; };
+    requestAnimationFrame(passo);
+  });
+}
+
+// anel de quanto já foi pago
+function anel(pct, rot) {
+  const r = 30, c = 2 * Math.PI * r, d = (c * Math.min(100, Math.max(0, pct)) / 100).toFixed(1);
+  return '<svg class="anel" viewBox="0 0 76 76" role="img" aria-label="' + pct + '% pago"><circle class="af" cx="38" cy="38" r="' + r + '"/><circle class="ap" cx="38" cy="38" r="' + r + '" stroke-dasharray="' + d + ' ' + c.toFixed(1) + '" style="--c:' + c.toFixed(1) + '"/><text x="38" y="37" class="apn">' + pct + '%</text><text x="38" y="51" class="apr">' + esc(rot) + '</text></svg>';
+}
+
+// gráfico do Resumo: arrastar mostra o valor do dia, tocar abre o dia
+let GF = null;
+function ligarGrafico(m) {
+  const svg = m.querySelector('.graf'); if (!svg || !GF) return;
+  const sc = svg.querySelector('.scrub'), ln = sc.querySelector('line'), pt = sc.querySelector('circle'), tx = sc.querySelector('text'), bg = sc.querySelector('rect');
+  const diaDe = ev => { const b = svg.getBoundingClientRect(), xs = (ev.clientX - b.left) * GF.W / b.width; return Math.max(1, Math.min(GF.ult, Math.round((xs - GF.ml) / (GF.W - GF.ml - GF.mr) * (GF.ult - 1) + 1))); };
+  let ini = null, ult = 0;
+  const mostra = d => {
+    const p = GF.pts[d - 1], v = p.real ?? p.proj; if (v === null || v === undefined) { sc.style.display = 'none'; return; }
+    const X = GF.x(d), Y = GF.y(v); sc.style.display = '';
+    ln.setAttribute('x1', X); ln.setAttribute('x2', X);
+    pt.setAttribute('cx', X); pt.setAttribute('cy', Y); pt.classList.toggle('pj', p.real === null);
+    tx.textContent = String(d).padStart(2, '0') + '/' + MES.slice(5, 7) + ' · ' + brl(v);
+    const w = tx.getComputedTextLength ? tx.getComputedTextLength() : 110, lx = Math.max(GF.ml, Math.min(GF.W - GF.mr - w - 12, X - w / 2 - 6));
+    tx.setAttribute('x', lx + 6); bg.setAttribute('x', lx); bg.setAttribute('width', w + 12);
+    if (d !== ult) { ult = d; vib(3); }
+  };
+  svg.addEventListener('pointerdown', ev => { ini = { x: ev.clientX, y: ev.clientY, t: Date.now() }; mostra(diaDe(ev)); });
+  svg.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ini) mostra(diaDe(ev)); });
+  svg.addEventListener('pointerleave', () => { if (!ini) sc.style.display = 'none'; });
+  svg.addEventListener('pointerup', ev => { if (ini && Math.abs(ev.clientX - ini.x) < 10 && Math.abs(ev.clientY - ini.y) < 10) { const d = diaDe(ev); abre(() => detDia(d)); } ini = null; });
+  svg.addEventListener('pointercancel', () => { ini = null; sc.style.display = 'none'; });
+}
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 (function inicio() {
