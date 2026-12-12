@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 5;
+const VERSAO = 6;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -190,7 +190,7 @@ function telaPagar() {
     const disp = S.saldos.filter(s => s.pagavel && s.saldo !== null).reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
     const saiConta = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === MES || l.vencimento < h)).reduce((a, l) => a + Number(l.valor || 0), 0);
     const sobra = disp - saiConta;
-    hero += '<button class="sobra" data-det="sobra"><span>Depois de pagar as contas do Artur, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>';
+    hero += dA('<button class="sobra" data-det="sobra"><span>Depois de pagar as contas do Artur, sobra</span><b class="') + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>';
   }
   if (atual && admin()) hero += botaoExtrato('Marca sozinho as contas que já saíram do banco');
   hero += '</section>';
@@ -235,10 +235,10 @@ function telaSaldo() {
     const est = saldoEstimado(s), pd = pagosDepoisDe(s);
     const ic = /c6/i.test(s.conta) ? '<span class="ico c6">C6</span>' : /bb/i.test(s.conta) ? '<span class="ico bb">BB</span>' : '<span class="ico">R$</span>';
     const sub = s.saldo === null ? 'Saldo ainda não informado' : 'Extrato de ' + ddmm(s.data) + (pd.length ? ' · menos ' + plural(pd.length, 'pagamento', 'pagamentos') + ' depois' : '');
-    return '<button class="sl" data-sald="' + esc(s.conta) + '">' + ic + '<span class="tx"><span class="nm">' + esc(s.conta) + '</span><span class="sub mu">' + esc(sub) + '</span></span><span class="v ' + (est !== null && est < 0 ? 'neg' : '') + '">' + (est === null ? (admin() ? 'Informar' : '—') : brl(est)) + '</span>' + CHEV + '</button>';
+    return '<button class="sl" data-sald="' + esc(s.conta) + '">' + ic + '<span class="tx"><span class="nm">' + esc(s.conta) + '</span><span class="sub mu">' + esc(sub) + '</span></span><span class="v ' + (est === null ? 'inf' : est < 0 ? 'neg' : '') + '">' + (est === null ? (admin() ? 'Informar' : '—') : brl(est)) + '</span>' + CHEV + '</button>';
   };
   return '<section class="hero"><button class="hb" data-det="sobra"><span class="rot">Nas contas para pagar o dia a dia' + CHEV + '</span><span class="big ' + (disp < 0 ? 'neg' : '') + '" data-n="' + disp + '">' + brl(disp) + '</span></button>' +
-    '<div class="chips"><button class="chip" data-det="contasArtur">Contas do Artur em aberto: <b>' + brl(saiConta) + '</b></button></div>' +
+    dA('<div class="chips"><button class="chip" data-det="contasArtur">Contas do Artur em aberto: <b>') + brl(saiConta) + '</b></button></div>' +
     '<button class="sobra" data-det="sobra"><span>Depois de pagar, sobra</span><b class="' + (sobra < 0 ? 'neg' : '') + '">' + brl(sobra) + '</b>' + CHEV + '</button>' + botaoExtrato('Atualiza o saldo e marca as contas pagas') + '</section>' +
     '<div class="sec"><span>Contas correntes</span></div><div class="box">' + pag.map(linhaS).join('') + '</div>' +
     (res.length ? '<div class="sec"><span>Reserva</span><span class="ct">' + brl(res.reduce((a, s) => a + (saldoEstimado(s) || 0), 0)) + '</span></div><div class="box">' + res.map(linhaS).join('') + '</div>' : '') +
@@ -758,7 +758,7 @@ function telaResumo() {
   h += '<div class="kp">' +
     '<button class="k hi" data-det="fecha"><span>' + (MES < mesDe(hoje()) ? 'Fechou o mês em' : 'Fecha o mês em') + '</span><b class="' + (fecha < 0 ? 'neg' : '') + '" data-n="' + fecha + '">' + brl(fecha) + '</b><small>Saldo do mês menos o que falta · toque para ver a conta</small></button>' +
     '<button class="k" data-det="fecha"><span>Saldo do mês até agora</span><b class="' + (saldoMes < 0 ? 'neg' : '') + '">' + brl(saldoMes) + '</b><small>Entradas menos saídas</small></button>' +
-    '<button class="k" data-det="faltaArtur"><span>Falta pagar</span><b class="am">' + brl(fTot) + '</b><small>' + plural(falta.length, 'conta do Artur', 'contas do Artur') + ', fora o cartão</small></button>' +
+    '<button class="k" data-det="faltaArtur"><span>Falta pagar</span><b class="am">' + brl(fTot) + '</b><small>' + plural(falta.length, dA('conta do Artur'), dA('contas do Artur')) + ', fora o cartão</small></button>' +
     '<button class="k" data-det="conferir"><span>Sem comprovante</span><b>' + brl(soma(conf, l => l.valor)) + '</b><small>' + (conf.length ? 'Conferir ' + plural(conf.length, 'conta', 'contas') : 'Nada para conferir') + '</small></button>' +
     '</div>';
   // dinheiro de verdade no fim do mês (saldos das contas menos o que ainda vai sair)
@@ -795,7 +795,7 @@ function telaResumo() {
     const aCob = REL.rel?.mov_cobertura?.[prev];
     h += '<div class="sec"><span>' + esc(nomeMesCurto(prev)) + ' × ' + esc(nm) + '</span></div><div class="box pad">' +
       '<p class="frase sm">Saídas: <b class="num">' + brl(tA) + '</b> em ' + esc(nomeMesCurto(prev)) + ' inteiro, <b class="num">' + brl(tB) + '</b> em ' + esc(nm) + (MES === mesDe(hoje()) ? ' até agora' : '') + '.</p>' +
-      '<div class="cmp">' + rows.map(r => '<button class="cr tq" data-cat="' + esc(r.c) + '" data-ct="Saída"><span class="cbn">' + esc(r.c) + '</span><span class="cbars"><span class="cl"><i class="a" style="width:' + Math.max(1, r.a / mx * 100).toFixed(1) + '%"></i><em>' + (r.a ? brl(r.a) : '—') + '</em></span><span class="cl"><i style="width:' + Math.max(1, r.b / mx * 100).toFixed(1) + '%"></i><em>' + (r.b ? brl(r.b) : '—') + '</em></span></span></button>').join('') + '</div>' +
+      '<div class="cmp">' + rows.map(r => '<button class="cr tq" data-cat="' + esc(r.c) + '" data-ct="Saída"><span class="cbn">' + esc(r.c) + '</span><span class="cbars"><span class="cl"><i class="a" style="width:calc((100% - 6.4em) * ' + Math.max(1, r.a / mx * 100).toFixed(1) + ' / 100)"></i><em>' + (r.a ? brl(r.a) : '—') + '</em></span><span class="cl"><i style="width:calc((100% - 6.4em) * ' + Math.max(1, r.b / mx * 100).toFixed(1) + ' / 100)"></i><em>' + (r.b ? brl(r.b) : '—') + '</em></span></span></button>').join('') + '</div>' +
       '<div class="leg"><span><i class="sq a"></i>' + esc(nomeMesCurto(prev)) + '</span><span><i class="sq"></i>' + esc(nm) + '</span></div>' +
       (aCob ? '<p class="mu nota">' + esc(nomeMesCurto(prev)[0].toUpperCase() + nomeMesCurto(prev).slice(1)) + ': ' + esc(aCob) + '.</p>' : '') + '</div>';
   }
@@ -1143,6 +1143,8 @@ async function arquivosCompartilhados() {
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-extrato]'); if (b) abrirExtrato(); });
 
 // ---------- tudo tocável: cada número, gráfico e linha abre o detalhe ----------
+// quem lê é o próprio Artur: fala com ele ("suas contas")
+function dA(t) { return eu()?.quem !== 'Artur' ? t : t.replace(/\bas contas do Artur\b/g, 'as suas contas').replace(/\bContas do Artur\b/g, 'Suas contas').replace(/\bcontas do Artur\b/g, 'suas contas').replace(/\bconta do Artur\b/g, 'sua conta'); }
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 let PILHA = [], CUR = null, ABRINDO = null;
 function abre(fn) { PILHA = []; CUR = fn; ABRINDO = fn; try { fn(); } finally { ABRINDO = null; } }
@@ -1210,14 +1212,14 @@ const DET = {
     const disp = pag.reduce((a, s) => a + (saldoEstimado(s) || 0), 0);
     const fa = (S.lanc || []).filter(l => !l.apagado && l.status === 'aberto' && l.quem === 'Artur' && !ehCartao(l) && (l.mes === mesDe(h) || l.vencimento < h)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     const sai = soma(fa, l => l.valor);
-    let x = cab('Quanto sobra', 'Saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda vão sair delas neste mês. O cartão fica para a fatura.', disp - sai, disp - sai < 0 ? 'neg' : '');
-    x += eqConta([...pag.map(s => ({ n: s.conta, s: 'extrato de ' + ddmm(s.data), v: brl(saldoEstimado(s)), cls: saldoEstimado(s) < 0 ? 'neg' : '', a: 'data-sald="' + esc(s.conta) + '"' })), { n: 'Contas do Artur em aberto', s: plural(fa.length, 'conta', 'contas'), v: '− ' + brl(sai), a: 'data-det="contasArtur"' }], 'Sobra', disp - sai);
+    let x = cab('Quanto sobra', dA('Saldo de hoje nas contas do dia a dia menos as contas do Artur que ainda vão sair delas neste mês. O cartão fica para a fatura.'), disp - sai, disp - sai < 0 ? 'neg' : '');
+    x += eqConta([...pag.map(s => ({ n: s.conta, s: 'extrato de ' + ddmm(s.data), v: brl(saldoEstimado(s)), cls: saldoEstimado(s) < 0 ? 'neg' : '', a: 'data-sald="' + esc(s.conta) + '"' })), { n: dA('Contas do Artur em aberto'), s: plural(fa.length, 'conta', 'contas'), v: '− ' + brl(sai), a: 'data-det="contasArtur"' }], 'Sobra', disp - sai);
     if (admin()) x += botaoExtrato('Atualiza o saldo e marca as contas pagas');
     folha(x);
   },
   contasArtur() {
     const fa = faltaArturHoje(), tot = soma(fa, l => l.valor);
-    folha(cab('Contas do Artur em aberto', 'Até o fim do mês, fora o que vai no cartão.', tot) + lista(fa, rowL, 'Nenhuma conta em aberto.'));
+    folha(cab(dA('Contas do Artur em aberto'), 'Até o fim do mês, fora o que vai no cartão.', tot) + lista(fa, rowL, 'Nenhuma conta em aberto.'));
   },
   fixas() {
     const cs = (S.contas || []), tot = soma(cs, c => c.valor);
@@ -1237,9 +1239,9 @@ const DET = {
     folha(cab(passou ? 'Como o mês fechou' : 'Como o mês deve fechar', passou ? '' : 'Sem contar cachês que ainda vão entrar.') +
       eqConta([{ n: 'Entradas', s: plural(mov.filter(m => m.tipo === 'Entrada').length, 'lançamento', 'lançamentos'), v: '+ ' + brl(ent), cls: 'pos', a: 'data-tipo="Entrada"' },
         { n: 'Saídas', s: plural(mov.filter(m => m.tipo === 'Saída').length, 'lançamento', 'lançamentos'), v: '− ' + brl(sai), a: 'data-tipo="Saída"' },
-        ...(passou ? [] : [{ n: 'Contas do Artur que faltam', s: plural(fa.length, 'conta', 'contas') + ', fora o cartão', v: '− ' + brl(ft), a: 'data-det="faltaArtur"' }])], passou ? 'Fechou em' : 'Fecha em', ent - sai - (passou ? 0 : ft)));
+        ...(passou ? [] : [{ n: dA('Contas do Artur que faltam'), s: plural(fa.length, 'conta', 'contas') + ', fora o cartão', v: '− ' + brl(ft), a: 'data-det="faltaArtur"' }])], passou ? 'Fechou em' : 'Fecha em', ent - sai - (passou ? 0 : ft)));
   },
-  faltaArtur() { const fa = faltaArtur(); folha(cab('Falta pagar', 'Contas do Artur em aberto, fora o cartão.', soma(fa, l => l.valor)) + lista(fa, rowL, 'Nada em aberto.')); },
+  faltaArtur() { const fa = faltaArtur(); folha(cab('Falta pagar', dA('Contas do Artur em aberto, fora o cartão.'), soma(fa, l => l.valor)) + lista(fa, rowL, 'Nada em aberto.')); },
   conferir() { const cf = (S?.lanc || []).filter(l => !l.apagado && l.status === 'conferir'); folha(cab('Sem comprovante', 'Contas de meses passados que não sei se foram pagas. Toque para marcar.', soma(cf, l => l.valor)) + lista(cf, rowL, 'Nada para conferir.')); },
   tcross() {
     const tc = REL?.rel?.tcross; if (!tc) return;
