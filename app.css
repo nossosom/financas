@@ -85,7 +85,7 @@ nav button.on svg{transform:translateY(-1px)}
 /* linha de conta */
 .it{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:12px;border-top:1px solid var(--ln);position:relative;min-height:72px}
 .it>.main{grid-column:1;grid-row:1}
-.it>.dir{grid-column:2;grid-row:1/span 2}
+.it>.dir{grid-column:2;grid-row:1}
 .it.fx{display:flex;gap:12px;align-items:center}
 .it:first-child{border-top:0}
 .it .main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;min-height:48px}
@@ -324,3 +324,5 @@ details.mx[open] .chev{transform:rotate(90deg)}
 .row-l{display:grid;grid-template-columns:minmax(0,1fr) 9em;align-items:center;gap:10px;margin:8px 0}
 .row-l>span{margin:0}
 @media (max-width:360px){.cbr,.cr{grid-template-columns:minmax(0,6em) minmax(0,1fr) auto}.kp3{grid-template-columns:1fr 1fr}}
+
+.kp>.k.hi~.k:last-child:nth-child(even){grid-column:1/-1}
