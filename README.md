@@ -14,3 +14,7 @@ App de celular (PWA) para as contas da casa: o que falta pagar no mês, botão *
 
 ## Publicação
 O app publicado fica em https://nossosom.github.io/financas/ (GitHub Pages deste repo, branch main, raiz). O endereço antigo https://nossosom.github.io/mercado/financas/ só redireciona para cá.
+
+## Aba Mercado
+
+Só no Finanças (Artur e Thassia): a aba Mercado abre `../mercado/?embed=1` num iframe. É o mesmo app e a mesma lista do Mercado; no modo embutido o menu dele vira abas no topo e some o "Sair". O app Mercado da Lia e da Tiê continua igual.

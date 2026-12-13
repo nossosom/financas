@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 10;
+const VERSAO = 11;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -107,6 +107,11 @@ function render() {
   const off = $('#off');
   if (OPS.length) { off.textContent = 'Sem internet: ' + plural(OPS.length, 'mudança vai', 'mudanças vão') + ' para o servidor quando a conexão voltar.'; off.classList.remove('hide'); }
   else off.classList.add('hide');
+  const nv = [...document.querySelectorAll('nav button')].filter(b => !b.classList.contains('hide')).length;
+  $('#nav').classList.toggle('apertado', nv >= 6);
+  document.body.classList.toggle('vmerc', VIEW === 'mercado');
+  $('#mcw').hidden = VIEW !== 'mercado';
+  if (VIEW === 'mercado') { abrirMercado(); $('#main').innerHTML = ''; return; }
   const m = $('#main');
   if (!S) { m.innerHTML = esqueleto(); return; }
   if (VIEW === 'resumo' && !admin()) VIEW = 'pagar';
@@ -114,6 +119,17 @@ function render() {
   ligar();
   if (!ABRIU) { contarNumeros(m); m.classList.add('intro'); [...m.children].forEach((c, i) => c.style.setProperty('--i', i)); ABRIU = true; setTimeout(() => m.classList.remove('intro'), 900); }
 }
+// aba Mercado: a mesma lista do app Mercado (mesmos dados), aberta aqui dentro.
+// Só existe no Finanças, que só o Artur e a Thassia acessam; o app Mercado das meninas não muda.
+function abrirMercado() {
+  const f = $('#mcf');
+  if (f.getAttribute('src')) return;
+  try { if (!JSON.parse(localStorage.getItem('mc_cod') || '""') && COD) localStorage.setItem('mc_cod', JSON.stringify(COD)); } catch (e) {}
+  f.src = '../mercado/?embed=1';
+}
+function medirNav() { document.documentElement.style.setProperty('--navh', $('#nav').offsetHeight + 'px'); }
+addEventListener('resize', medirNav);
+if (window.ResizeObserver) new ResizeObserver(medirNav).observe(document.querySelector('nav'));
 function esqueleto() {
   return '<div class="hero"><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:38px;width:65%;margin:10px 0"></div><div class="sk" style="height:8px"></div></div>' +
     '<div class="box">' + [1, 2, 3, 4].map(() => '<div class="it"><div class="dt sk"></div><div class="tx"><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:11px;width:40%;margin-top:8px"></div></div></div>').join('') + '</div>';
