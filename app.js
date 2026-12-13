@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 11;
+const VERSAO = 12;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -294,7 +294,7 @@ function telaMais() {
     const on = !!S.config?.thassia_ve_saldo;
     h += '<div class="sec"><span>Quem vê o quê</span></div><div class="box mais"><button class="sl" id="tgSaldo" role="switch" aria-checked="' + on + '"><span class="tx"><span class="nm">Thassia vê o saldo</span><span class="sub mu">' + (on ? 'Ela vê os saldos das contas, mas não muda.' : 'Hoje ela vê só as contas a pagar.') + '</span></span><span class="sw ' + (on ? 'on' : '') + '"></span></button></div>';
   }
-  h += '<div class="sec"><span>Avisos no celular</span></div><div class="box mais"><button class="sl" id="tgAviso" role="switch" aria-checked="false"><span class="tx"><span class="nm">Avisar antes do vencimento</span><span class="sub mu" id="avisoTx">Verificando…</span></span><span class="sw" id="avisoSw"></span></button></div>';
+  h += '<div class="sec"><span>Avisos no celular</span></div><div class="box mais"><button class="sl" id="tgAviso" role="switch" aria-checked="false"><span class="tx"><span class="nm">' + (admin() ? 'Vencimentos e resumo do mês' : 'Avisar antes do vencimento') + '</span><span class="sub mu" id="avisoTx">Verificando…</span></span><span class="sw" id="avisoSw"></span></button></div>';
   h += '<div class="box mais" style="margin-top:10px"><button class="sl" id="maisBusca"><span class="ico"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span><span class="tx"><span class="nm">Buscar conta ou movimento</span><span class="sub mu">Por nome, categoria ou valor</span></span>' + CHEV + '</button></div>';
   h += '<div class="sec"><span>O que mudou</span></div><div class="box" id="hist"><div class="log mu">Carregando…</div></div>';
   h += '<div class="sec"><span>App</span></div><div class="box mais">' +
@@ -1565,7 +1565,7 @@ function aparelho() { const u = navigator.userAgent; return /iPhone/.test(u) ? '
 async function avisosLigar() {
   const b = $('#tgAviso'), tx = $('#avisoTx'), sw = $('#avisoSw'); if (!b) return;
   const pinta = (on, msg) => { b.setAttribute('aria-checked', String(on)); sw.classList.toggle('on', on); tx.textContent = msg; };
-  const quando = 'Às 8h, no dia anterior e no dia do vencimento das suas contas. Cartão fica de fora.';
+  const quando = 'Às 8h, no dia anterior e no dia do vencimento das suas contas. Cartão fica de fora.' + (admin() ? ' E todo dia às 8h o resumo do mês: o que entrou, o que falta pagar e a próxima conta.' : '');
   const pode = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (!pode) { pinta(false, ehIOS() && !instalado() ? 'No iPhone, os avisos só funcionam com o app instalado: Compartilhar › Adicionar à Tela de Início, e abra por lá.' : 'Este navegador não recebe avisos. Use o app instalado no celular.'); b.onclick = () => toast(tx.textContent); return; }
   if (Notification.permission === 'denied') { pinta(false, 'Os avisos estão bloqueados para este app nas configurações do celular. Libere lá e volte aqui.'); b.onclick = () => toast(tx.textContent); return; }
@@ -1586,6 +1586,7 @@ async function avisosLigar() {
       const reg = await navigator.serviceWorker.ready;
       const s = atual || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(chave) });
       const r = await api('push_inscrever', { sub: s.toJSON(), aparelho: aparelho() });
+      if (admin()) fetch(API + '-resumo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: COD }) }).catch(() => {});
       pinta(true, 'Ligado neste celular. ' + quando);
       vib([10, 40, 14]);
       toast(r.enviados ? 'Pronto. Mandei um aviso de teste agora.' : 'Avisos ligados.');

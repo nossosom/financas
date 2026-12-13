@@ -18,3 +18,7 @@ O app publicado fica em https://nossosom.github.io/financas/ (GitHub Pages deste
 ## Aba Mercado
 
 Só no Finanças (Artur e Thassia): a aba Mercado abre `../mercado/?embed=1` num iframe. É o mesmo app e a mesma lista do Mercado; no modo embutido o menu dele vira abas no topo e some o "Sair". O app Mercado da Lia e da Tiê continua igual.
+
+## Resumo do mês no celular
+
+Função `financas-resumo` + pg_cron `financas-resumo` (8h): só para o admin, com o que entrou no mês, o que falta pagar (mesmo número do Pagar) e a próxima conta. Ao ligar os avisos em Mais, o app pede um resumo na hora para testar.
