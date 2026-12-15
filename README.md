@@ -22,3 +22,12 @@ Só no Finanças (Artur e Thassia): a aba Mercado abre `../mercado/?embed=1` num
 ## Resumo do mês no celular
 
 Função `financas-resumo` + pg_cron `financas-resumo` (8h): só para o admin, com o que entrou no mês, o que falta pagar (mesmo número do Pagar) e a próxima conta. Ao ligar os avisos em Mais, o app pede um resumo na hora para testar.
+
+## Agência e conta
+
+Na tela Saldo, ao tocar numa conta (ex.: BB conta corrente), o Artur vê:
+- **Agência e conta**, com botão de copiar. Ele mesmo digita uma vez e fica guardado na tabela `fin_banco` do Supabase (RLS ligado, sem acesso público). Só a função `financas-banco` lê e grava, e só para código de admin. Os números nunca ficam no código, no repositório nem no celular; o histórico registra só que a conta mudou.
+- **Sai desta conta no mês**: o que já foi pago por ela e os débitos automáticos em aberto (fatura do cartão BB, seguro).
+- **No cartão Ourocard no mês** (só no BB): as contas que vão para a fatura do cartão BB.
+
+Arquivos: `supabase/sql/04_dados_banco.sql`, `supabase/functions/financas-banco/index.ts`.

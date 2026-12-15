@@ -577,3 +577,14 @@ body.vmerc header,body.vmerc main{display:none}
 nav.apertado .nl{display:none}nav.apertado .ns{display:inline}
 nav.apertado button{font-size:.68rem}
 nav.apertado button.on::before{width:46px}
+
+/* agência e conta */
+.card2.bk{margin-top:0}
+.bkl{display:flex;align-items:center;gap:12px;padding:6px 0}
+.bkl+.bkl{border-top:1px solid var(--ln)}
+.bkl .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.bkl .k{font-size:1.15rem;letter-spacing:.02em}
+.btn.bkc{flex-shrink:0;width:auto;min-height:44px;margin:0;padding:0 16px;background:var(--card);font-size:.95rem}
+.btn.bkt{width:100%;margin-top:10px}
+.btn.bkm{color:var(--mu);margin-top:4px}
+.btn.bkn{margin-top:12px}

@@ -1,7 +1,7 @@
 // Finanças da Casa · app do Artur e da Thassia
 'use strict';
 const API = 'https://axbpgfktzmjtlntdhape.supabase.co/functions/v1/financas';
-const VERSAO = 12;
+const VERSAO = 13;
 const $ = (s, e = document) => e.querySelector(s);
 const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('fin_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -577,7 +577,7 @@ function editarSaldo(conta) {
   });
 }
 
-const ACAO_TX = { pagar: 'marcou como paga', desfazer: 'desfez o pagamento de', lanc_salvar: 'salvou', lanc_apagar: 'tirou do mês', conta_salvar: 'mudou a conta fixa', conta_apagar: 'parou de cobrar', saldo_salvar: 'atualizou o saldo de', config_salvar: 'mudou quem vê o saldo', tarefa_aplicar: 'atualizou pelo extrato', extrato_aplicar: 'salvou o extrato', extrato_desfazer: 'desfez o extrato', mov_salvar: 'salvou o movimento', mov_apagar: 'apagou um movimento', rel_salvar: 'mudou' };
+const ACAO_TX = { pagar: 'marcou como paga', desfazer: 'desfez o pagamento de', lanc_salvar: 'salvou', lanc_apagar: 'tirou do mês', conta_salvar: 'mudou a conta fixa', conta_apagar: 'parou de cobrar', saldo_salvar: 'atualizou o saldo de', config_salvar: 'mudou quem vê o saldo', banco_salvar: 'guardou agência e conta de', tarefa_aplicar: 'atualizou pelo extrato', extrato_aplicar: 'salvou o extrato', extrato_desfazer: 'desfez o extrato', mov_salvar: 'salvou o movimento', mov_apagar: 'apagou um movimento', rel_salvar: 'mudou' };
 async function historico() {
   try {
     const r = await api('historico');
@@ -1350,7 +1350,73 @@ function detSaldo(conta) {
   if (s0.saldo !== null) x += eqConta([{ n: 'Saldo do extrato', s: ddmm(s0.data) + (s0.fonte ? ' · ' + s0.fonte : ''), v: brl(s0.saldo), cls: s0.saldo < 0 ? 'neg' : '' }, ...pd.map(p => ({ n: p.nome, s: 'pago ' + ddmm(p.pago_em), v: '− ' + brl(p.valor_pago), a: acharL(p.id) ? 'data-lanc="' + p.id + '"' : '' }))], 'Estimado hoje', est);
   if (!s0.pagavel) x += '<p class="mu nota">Reserva: fica fora da conta de quanto sobra.</p>';
   if (admin()) x += '<div class="btns"><button class="btn sec2" id="dsAt">Informar saldo</button><button class="btn sec2" data-extrato="1">' + ICO_EXT + 'Extrato</button></div>';
-  folha(x, s => { const b = s.querySelector('#dsAt'); if (b) b.onclick = () => sub(() => editarSaldo(conta)); });
+  if (admin()) x += secF('Agência e conta') + '<div class="card2 bk" id="dsBk">' + (BANCO ? htmlBanco(conta) : '<div class="mu">Abrindo…</div>') + '</div>';
+  const mA = mesDe(hoje()), sai = saiDaConta(conta);
+  if (sai.length) x += secF('Sai desta conta em ' + nomeMesCurto(mA), brl(soma(sai, l => l.status === 'pago' ? (l.valor_pago ?? l.valor) : l.valor))) + lista(sai, rowL);
+  if (conta === 'BB conta corrente') {
+    const cart = (S.lanc || []).filter(l => !l.apagado && l.quem === 'Artur' && l.mes === mA && ehCartao(l)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    if (cart.length) x += secF('No cartão Ourocard em ' + nomeMesCurto(mA), brl(soma(cart, l => l.status === 'pago' ? (l.valor_pago ?? l.valor) : l.valor))) + lista(cart, rowL) + '<p class="mu nota">Essas contas vão para a fatura do cartão BB, que é paga por esta conta.</p>';
+  }
+  folha(x, s => { const b = s.querySelector('#dsAt'); if (b) b.onclick = () => sub(() => editarSaldo(conta)); if (admin()) ligarBanco(conta, s); });
+}
+// contas do mês que saem desta conta: as já pagas por ela e as de débito automático em aberto (débito cai no BB)
+function saiDaConta(conta) {
+  const mA = mesDe(hoje());
+  return (S.lanc || []).filter(l => !l.apagado && l.mes === mA && !ehCartao(l) && (l.status === 'pago' ? l.pago_de === conta : l.quem === 'Artur' && ehDebito(l) && conta === 'BB conta corrente')).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+}
+
+// ---------- agência e conta (só o Artur; fica só no banco do app, nunca no aparelho) ----------
+let BANCO = null;
+async function apiBanco(d) {
+  const r = await fetch(API + '-banco', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: COD, ...d }) });
+  const j = await r.json().catch(() => ({ erro: 'Sem resposta do servidor' }));
+  if (j.erro) { const e = new Error(j.erro); e.servidor = true; throw e; }
+  BANCO = j.contas || []; return BANCO;
+}
+const dadosDe = conta => (BANCO || []).find(b => b.conta === conta);
+function htmlBanco(conta) {
+  const b = dadosDe(conta);
+  if (!b || (!b.agencia && !b.numero)) return '<div class="mu" style="font-size:.92rem">Guarde a agência e o número desta conta para copiar quando precisar.</div><button class="btn bkn" id="bkEd">Guardar agência e conta</button>';
+  const lin = (rot, v, k) => v ? '<div class="bkl"><span class="tx"><span class="l">' + rot + '</span><span class="k">' + esc(v) + '</span></span><button class="btn sec2 bkc" data-bkc="' + k + '" aria-label="Copiar ' + rot.toLowerCase() + '">Copiar</button></div>' : '';
+  return (b.banco ? '<div class="l">' + esc(b.banco) + '</div>' : '') + lin('Agência', b.agencia, 'agencia') + lin('Conta', b.numero, 'numero') +
+    ((b.agencia && b.numero) ? '<button class="btn sec2 bkc bkt" data-bkc="tudo">Copiar agência e conta</button>' : '') +
+    '<button class="btn lnk bkm" id="bkEd">Mudar agência ou conta</button>';
+}
+function ligarBanco(conta, s) {
+  const el = s.querySelector('#dsBk'); if (!el) return;
+  const pinta = () => {
+    el.innerHTML = htmlBanco(conta);
+    el.querySelectorAll('[data-bkc]').forEach(bt => bt.onclick = async () => {
+      const b = dadosDe(conta) || {}, k = bt.dataset.bkc;
+      const v = k === 'tudo' ? [b.banco, 'Agência ' + b.agencia, 'Conta ' + b.numero].filter(Boolean).join('\n') : b[k];
+      if (!v) return;
+      const ok = await copiar(v); vib(6);
+      toast(ok ? (k === 'agencia' ? 'Agência copiada.' : k === 'numero' ? 'Conta copiada.' : 'Agência e conta copiadas.') : 'Não consegui copiar.');
+    });
+    const e = el.querySelector('#bkEd'); if (e) e.onclick = () => sub(() => editarBanco(conta));
+  };
+  if (BANCO) pinta();
+  apiBanco({ acao: 'ver' }).then(() => { if (s.contains(el)) pinta(); }).catch(() => { if (!BANCO && s.contains(el)) el.innerHTML = '<div class="mu">Não consegui abrir agora. Feche e abra de novo.</div>'; });
+}
+function editarBanco(conta) {
+  const b = dadosDe(conta) || {};
+  const bp = b.banco || (/^bb/i.test(conta) ? 'Banco do Brasil' : /c6/i.test(conta) ? 'C6 Bank' : '');
+  const html = '<h2 id="shT">Agência e conta</h2><p class="meta">' + esc(conta) + ' · fica guardado no app, e só você vê</p>' +
+    '<label class="f"><span>Banco</span><input id="bkB" value="' + esc(bp) + '" autocomplete="off" maxlength="40"></label>' +
+    '<div class="row2"><label class="f"><span>Agência</span><input id="bkA" value="' + esc(b.agencia || '') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" autofocus></label>' +
+    '<label class="f"><span>Conta</span><input id="bkN" value="' + esc(b.numero || '') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></label></div>' +
+    '<p class="mu" style="font-size:.84rem;margin:0">Escreva com o dígito, do jeito que está no app do banco.</p>' +
+    '<button class="btn" id="bkOk">Guardar</button>';
+  folha(html, s => {
+    s.querySelector('#bkOk').onclick = async ev => {
+      const ag = s.querySelector('#bkA').value.trim(), nu = s.querySelector('#bkN').value.trim();
+      const ruim = v => v && !/^[0-9xX.\- ]{1,20}$/.test(v);
+      if (ruim(ag) || ruim(nu)) { toast('Use só números, X, ponto ou hífen.'); return; }
+      ev.target.disabled = true; ev.target.innerHTML = '<span class="spin"></span> Guardando…';
+      try { await apiBanco({ acao: 'salvar', conta, banco: s.querySelector('#bkB').value.trim(), agencia: ag, numero: nu }); toast('Agência e conta guardadas.'); voltarFolha(); }
+      catch (e) { ev.target.disabled = false; ev.target.textContent = 'Guardar'; toast(e.servidor ? e.message : 'Sem internet. Tente de novo.'); }
+    };
+  });
 }
 
 function detTipo(tipo) {
