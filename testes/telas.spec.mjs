@@ -51,6 +51,8 @@ for (const pessoa of Object.keys(PESSOAS)) {
       await calma(page);
       if (v !== 'mercado') expect(await page.locator('#main').innerText(), `aba ${v} vazia`).not.toEqual('');
     }
+    await page.click('nav button[data-v="pagar"]');  // o mês só aparece nas abas do mês
+    await calma(page);
     await page.click('#mAnt');
     await calma(page);
     await page.click('#mTit');
