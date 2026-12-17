@@ -62,7 +62,7 @@ jobs:
 
   modo:
     name: Como o site é publicado
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'  # envio ou à mão
     needs: [testar, funcoes]
     runs-on: ubuntu-latest
     outputs:
