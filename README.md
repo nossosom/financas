@@ -6,6 +6,11 @@ App de celular (PWA) para as contas da casa: o que falta pagar no mês, botão *
 - Login pelo mesmo código do app Mercado.
 - Os dados (contas, chaves Pix, saldos) ficam só no banco, nunca neste repositório.
 
+## Testes e publicação (mesmo modelo do app BZD)
+- Todo envio roda o fluxo "Testar e publicar o site": `testes/estatico.mjs` (scripts compilam, arquivos existem, ids únicos, arquivo de código até 40 KB, com teto para os grandes de hoje, nada de código grande dentro do HTML, nada com cara de segredo), código repetido (jscpd), as telas abertas como admin e membro com um servidor falso (`testes/falso.mjs`, só dados inventados) e as funções do servidor compilando.
+- Se tudo passar no ramo principal, publica o site com as versões de cache geradas sozinhas (`ferramentas/versoes.mjs`): não precisa subir `?v=` nem o nome do cache à mão.
+- Rodar aqui: `cd testes && npm ci && npm test`.
+
 ## Próximas fases (planejadas)
 - Aviso no celular no dia do vencimento.
 - Tela da Thassia com as contas dela (condomínio e DAE).

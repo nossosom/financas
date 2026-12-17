@@ -1,0 +1,25 @@
+{
+  "path": [
+    ".."
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/test-results/**",
+    "**/playwright-report/**",
+    "**/.git/**"
+  ],
+  "format": [
+    "javascript",
+    "typescript",
+    "css"
+  ],
+  "minLines": 6,
+  "minTokens": 50,
+  "threshold": 0,
+  "reporters": [
+    "console"
+  ],
+  "absolute": false,
+  "gitignore": true,
+  "noSymlinks": true
+}

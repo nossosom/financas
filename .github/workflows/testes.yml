@@ -1,0 +1,110 @@
+name: Testar e publicar o site
+# Mesmo modelo do app BZD (nossosom/bzd). Todo envio roda os testes. No ramo principal, se passarem,
+# publica o site com as versões de cache geradas sozinhas (ferramentas/versoes.mjs).
+# A publicação por aqui só vale com o GitHub Pages em "Source: GitHub Actions";
+# enquanto estiver "Deploy from a branch", o GitHub publica direto e este teste serve de alarme.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  testar:
+    name: Testes do app
+    runs-on: ubuntu-24.04  # o navegador de teste ainda não roda no Ubuntu 26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: testes/package-lock.json
+      - name: Instalar
+        working-directory: testes
+        run: npm ci
+      - name: Arquivos e scripts (rápido)
+        working-directory: testes
+        run: node estatico.mjs
+      - name: Código repetido
+        # o mesmo trecho em dois lugares (6 linhas ou mais) faz o teste falhar: junte numa função só
+        working-directory: testes
+        run: npx jscpd --config jscpd.json
+      - name: Navegador
+        working-directory: testes
+        run: npx playwright install --with-deps chromium
+      - name: Telas com pessoas de teste
+        working-directory: testes
+        run: npx playwright test
+      - name: Guardar o relatório se falhar
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-testes
+          path: testes/test-results/
+          retention-days: 7
+
+  funcoes:
+    name: Funções do servidor compilam
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # a publicação das funções fica no repositório do BZD (fluxo "Publicar funções do Mercado e do Finanças")
+      - run: for f in supabase/functions/*/index.ts; do deno check "$f"; done
+
+  modo:
+    name: Como o site é publicado
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [testar, funcoes]
+    runs-on: ubuntu-latest
+    outputs:
+      tipo: ${{ steps.ver.outputs.tipo }}
+    steps:
+      - id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tipo=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo desconhecido)
+          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
+          if [ "$tipo" != "workflow" ]; then echo "::notice::GitHub Pages está em '$tipo'. Para os testes segurarem a publicação, mude Settings > Pages > Source para GitHub Actions."; fi
+
+  publicar:
+    name: Publicar o site
+    needs: modo
+    if: needs.modo.outputs.tipo == 'workflow'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pub.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Montar o site
+        run: |
+          mkdir _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'testes' --exclude 'supabase' --exclude 'ferramentas' --exclude '_site' ./ _site/
+          touch _site/.nojekyll
+          node ferramentas/versoes.mjs _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: pub
+        uses: actions/deploy-pages@v4
