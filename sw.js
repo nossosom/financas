@@ -1,6 +1,6 @@
 // Finanças da Casa · abre rápido pela memória do celular e atualiza por trás
-const C = 'financas-v21';
-const F = ['./', 'index.html', 'app.css?v=15', 'app-base.js?v=1', 'app-folha.js?v=1', 'app-resumo.js?v=1', 'app-extrato.js?v=1', 'app-detalhes.js?v=1', 'app-inicio.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const C = 'financas-v22';
+const F = ['./', 'index.html', 'app.css?v=16', 'app-detalhes.css?v=1', 'app-base.js?v=1', 'app-folha.js?v=1', 'app-resumo.js?v=1', 'app-extrato.js?v=1', 'app-detalhes.js?v=1', 'app-inicio.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('financas-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
