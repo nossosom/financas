@@ -2,7 +2,7 @@
 
 App de celular (PWA) para as contas da casa: o que falta pagar no mês, botão **Paguei**, copiar a chave Pix e o saldo das contas.
 
-- Página estática no GitHub Pages; servidor numa Edge Function do Supabase (`supabase/functions/financas`), tabelas `fin_*` (`supabase/sql/01_schema.sql`).
+- Página estática no GitHub Pages; servidor numa Edge Function do Supabase (`supabase/functions/financas`), tabelas no esquema próprio `financas` (até 17/12/2026 eram `public.fin_*`). A estrutura atual fica em nossosom/bzd, `supabase/esquema/financas.sql`, e toda mudança vira migração em nossosom/bzd, `supabase/migrations` (um banco, um histórico só); `supabase/sql/` guarda a criação original. Para publicar o servidor: em nossosom/bzd, Actions > "Publicar funções do Mercado e do Finanças" > app `financas`.
 - Login pelo mesmo código do app Mercado.
 - Os dados (contas, chaves Pix, saldos) ficam só no banco, nunca neste repositório.
 
@@ -26,7 +26,7 @@ Função `financas-resumo` + pg_cron `financas-resumo` (8h): só para o admin, c
 ## Agência e conta
 
 Na tela Saldo, ao tocar numa conta (ex.: BB conta corrente), o Artur vê:
-- **Agência e conta**, com botão de copiar. Ele mesmo digita uma vez e fica guardado na tabela `fin_banco` do Supabase (RLS ligado, sem acesso público). Só a função `financas-banco` lê e grava, e só para código de admin. Os números nunca ficam no código, no repositório nem no celular; o histórico registra só que a conta mudou.
+- **Agência e conta**, com botão de copiar. Ele mesmo digita uma vez e fica guardado na tabela `financas.banco` do Supabase (RLS ligado, sem acesso público). Só a função `financas-banco` lê e grava, e só para código de admin. Os números nunca ficam no código, no repositório nem no celular; o histórico registra só que a conta mudou.
 - **Sai desta conta no mês**: o que já foi pago por ela e os débitos automáticos em aberto (fatura do cartão BB, seguro).
 - **No cartão Ourocard no mês** (só no BB): as contas que vão para a fatura do cartão BB.
 
