@@ -67,11 +67,11 @@ for (const sw of CONFIG.sw) {
 // 4) tamanho dos arquivos de código
 const LIMITE = 40000;
 for (const f of ARQ.filter((x) => /\.(js|ts|css|html|mjs)$/.test(x) && !rel(x).startsWith('testes/'))) {
-  const r = rel(f), tam = fs.statSync(f).size, teto = CONFIG.teto[r];
+  const r = rel(f), tam = fs.statSync(f).size, teto = (CONFIG.teto || {})[r];
   if (teto != null) { if (tam > teto) erros.push(`${r}: ${tam} bytes passou do teto de ${teto}; divida em arquivos menores em vez de crescer`); }
   else if (tam > LIMITE) erros.push(`${r}: ${tam} bytes; arquivo de código acima de ${LIMITE} bytes vira dois`);
 }
-for (const r of Object.keys(CONFIG.teto)) if (!fs.existsSync(path.join(RAIZ, r))) erros.push(`config.mjs: teto para "${r}", que não existe mais; tire da lista`);
+for (const r of Object.keys((CONFIG.teto || {}))) if (!fs.existsSync(path.join(RAIZ, r))) erros.push(`config.mjs: teto para "${r}", que não existe mais; tire da lista`);
 
 // 5) segredos
 for (const f of ARQ.filter((x) => /\.(js|ts|mjs|html|css|json|md|sql|yml|webmanifest)$/.test(x) && !/package-lock\.json$|deno\.lock$/.test(x))) {

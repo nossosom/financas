@@ -4,5 +4,5 @@ export const CONFIG = {
   pastas: ['.'],
   sw: ['sw.js'],
   // arquivos que já passavam de 40 KB quando o teste entrou: só podem diminuir (o certo é dividir)
-  teto: { 'app.js': 147000, 'app.css': 41000, 'supabase/functions/financas/index.ts': 41500 },
+  teto: { 'app.css': 41000, 'supabase/functions/financas/index.ts': 41500 },
 };

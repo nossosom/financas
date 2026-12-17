@@ -8,6 +8,8 @@ App de celular (PWA) para as contas da casa: o que falta pagar no mês, botão *
 
 ## Testes e publicação (mesmo modelo do app BZD)
 - Todo envio roda o fluxo "Testar e publicar o site": `testes/estatico.mjs` (scripts compilam, arquivos existem, ids únicos, arquivo de código até 40 KB, com teto para os grandes de hoje, nada de código grande dentro do HTML, nada com cara de segredo), código repetido (jscpd), as telas abertas como admin e membro com um servidor falso (`testes/falso.mjs`, só dados inventados) e as funções do servidor compilando.
+- O código do app fica em partes `app-*.js` (scripts comuns, mesmas variáveis globais), carregadas em ordem pelo `index.html`: base, folha, resumo, extrato, detalhes, início. `testes/ordem.mjs` confere que nada que roda na carga usa função ou variável de uma parte que vem depois.
+- O fluxo "Comparar visual" tira foto das telas principais (tema claro e escuro) da versão anterior e da nova e falha se algum pixel mudar. Serve para limpezas e divisões que não deveriam mexer no visual.
 - Se tudo passar no ramo principal, publica o site com as versões de cache geradas sozinhas (`ferramentas/versoes.mjs`): não precisa subir `?v=` nem o nome do cache à mão.
 - Rodar aqui: `cd testes && npm ci && npm test`.
 
