@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.57.0",
+    "acorn": "8.19.2",
     "jscpd": "4.3.0"
   }
 }

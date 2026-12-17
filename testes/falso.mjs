@@ -1,6 +1,7 @@
 // Servidor falso para os testes de tela: responde como as funções "financas" e "financas-banco" do Supabase,
 // só com dados inventados. Nada aqui é dado real da casa (este repositório é público).
-const hoje = new Date(Date.now() - 3 * 3600e3);
+// na comparação de visual as duas versões usam o mesmo "agora" (VISUAL_AGORA)
+const hoje = new Date((Number(process.env.VISUAL_AGORA) * 1000 || Date.now()) - 3 * 3600e3);
 const dia = (n) => new Date(hoje.getTime() + n * 86400e3).toISOString().slice(0, 10);
 const MES = dia(0).slice(0, 7);
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

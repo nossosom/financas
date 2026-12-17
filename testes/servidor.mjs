@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from './config.mjs';
 
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// SITE_RAIZ: outra cópia do site (a comparação de visual serve a versão anterior por aqui)
+const RAIZ = path.resolve(process.env.SITE_RAIZ || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const BASE = '/' + CONFIG.app + '/';
 const PORTA = Number(process.env.PORTA || 4173);
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };

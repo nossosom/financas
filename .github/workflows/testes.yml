@@ -30,6 +30,10 @@ jobs:
       - name: Arquivos e scripts (rápido)
         working-directory: testes
         run: node estatico.mjs
+      - name: Ordem dos scripts
+        # nada que roda na carga pode usar função ou variável de uma parte que vem depois
+        working-directory: testes
+        run: node ordem.mjs
       - name: Código repetido
         # o mesmo trecho em dois lugares (6 linhas ou mais) faz o teste falhar: junte numa função só
         working-directory: testes

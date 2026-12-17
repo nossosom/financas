@@ -1,0 +1,61 @@
+name: Comparar visual
+# Compara as telas principais (tema escuro e claro) com a versão anterior do site.
+# Primeiro compara a versão anterior com ela mesma (para saber se a foto é estável),
+# depois a versão nova. Se algo mudou, guarda as fotos (antes, depois e a diferença).
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', '*.css', 'testes/visual.spec.mjs', '.github/workflows/visual.yml']
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Versão de antes (commit). Vazio = o commit anterior.'
+        required: false
+permissions:
+  contents: read
+jobs:
+  comparar:
+    name: Mesmas telas antes e depois
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: testes/package-lock.json
+      - name: Instalar
+        working-directory: testes
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Separar a versão de antes
+        env:
+          BASE_IN: ${{ inputs.base }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          BASE="${BASE_IN:-$ANTES}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="$(git rev-parse HEAD~1)"; fi
+          echo "Comparando $BASE com $(git rev-parse HEAD)"
+          git worktree add /tmp/antes "$BASE"
+          echo "VISUAL_AGORA=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Fotos da versão de antes
+        working-directory: testes
+        env: { VISUAL: '1', SITE_RAIZ: /tmp/antes }
+        run: npx playwright test visual.spec.mjs --update-snapshots --retries=0
+      - name: Antes contra antes (a foto é estável?)
+        working-directory: testes
+        env: { VISUAL: '1', SITE_RAIZ: /tmp/antes }
+        run: npx playwright test visual.spec.mjs --retries=0
+      - name: Depois contra antes
+        working-directory: testes
+        env: { VISUAL: '1' }
+        run: npx playwright test visual.spec.mjs --retries=0
+      - name: Guardar as diferenças
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diferencas-visuais
+          path: testes/test-results
+          retention-days: 7
